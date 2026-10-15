@@ -32,6 +32,8 @@ private:
 
     Ref<StyleBoxFlat> _flatStyle = nullptr;
     bool _blackBackground = false;
+    bool _dimWhenInactive = false;
+    Ref<StyleBoxFlat> _outlineStyle = nullptr;
     Color _iconTint = Color(1, 1, 1, 1);
 
     Ref<Texture2D> _buttonImage = nullptr;
@@ -65,6 +67,8 @@ public:
     void set_onSelect(const Callable value);
     // Brush previews: black rounded background (they are masks and need the contrast) instead of the editor theme look
     void set_blackBackground(const bool value);
+    // Draws the button at reduced opacity unless it is pressed (or hovered)
+    void set_dimWhenInactive(const bool value);
     // Modulate applied to the image drawn over the background
     void set_iconTint(const Color value);
 

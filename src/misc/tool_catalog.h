@@ -3,7 +3,16 @@
 
 #include "enums.h"
 
+#include <godot_cpp/variant/color.hpp>
+
 #include <vector>
+
+enum ToolCategory {
+    TOOLCATEGORY_TERRAIN = 0,
+    TOOLCATEGORY_SURFACE = 1,
+    TOOLCATEGORY_OTHER = 2,
+    TOOLCATEGORY_COUNT = 3
+};
 
 // One row of the tools table. A row is either a single tool (removeTool == NONE) or a +/- pair that share one button.
 // Both the dock and the tools pie menu are built from this table, so adding a new paired tool is one new row in tool_catalog.cpp.
@@ -14,7 +23,7 @@ struct ToolCatalogEntry {
     const char *removeIcon;
     const char *addTooltip;
     const char *removeTooltip;
-    int pieGroup; // The pie menu puts a splitter between groups
+    ToolCategory category; // Rows of a category must be next to each other. The dock has a grid per category and the pie menu a splitter.
     bool plainPieIcon; // Use the circle without sign in the pie menu
 
     bool isPaired() const { return removeTool != TerrainToolType::TERRAINTOOLTYPE_NONE; }
@@ -24,6 +33,12 @@ struct ToolCatalogEntry {
 class ToolCatalog {
 public:
     static const std::vector<ToolCatalogEntry> &getEntries();
+    // Colors shared by the buttons, the pie menu and the brush cursor
+    static godot::Color getAddColor();
+    static godot::Color getRemoveColor();
+    static godot::Color getNeutralColor(); // Unpaired tools
+    static godot::Color getToolColor(const TerrainToolType toolType);
+
     static const ToolCatalogEntry *findEntry(const TerrainToolType toolType);
 
     // True if the tool is the "-" variant of a pair

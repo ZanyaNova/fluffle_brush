@@ -5,6 +5,7 @@
 #include <godot_cpp/classes/decal.hpp>
 #include <godot_cpp/classes/image.hpp>
 #include <godot_cpp/classes/sphere_mesh.hpp>
+#include <godot_cpp/classes/shader_material.hpp>
 
 using namespace godot;
 
@@ -14,6 +15,11 @@ class BrushDecal : public Node3D {
 private:
     Decal *_decal = nullptr;
     Ref<SphereMesh> _sphereMesh = nullptr;
+    Ref<ShaderMaterial> _sphereMaterial = nullptr;
+    Color _tint = Color(1, 1, 1, 1);
+    bool _hasTint = false;
+
+    Color getDecalColor() const;
 
 protected:
     static void _bind_methods();
@@ -26,5 +32,7 @@ public:
 
     void setSize(const int size);
     void setBrushImage(const Ref<Image> image);
+    // Replaces the rgb of the decal color setting (alpha is kept) to match the active tool
+    void setTint(const Color value);
 };
 #endif

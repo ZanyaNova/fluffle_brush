@@ -4,6 +4,8 @@
 #include "../terra_brush.h"
 #include "../misc/enums.h"
 #include "angle_range_selector.h"
+#include "tool_preview.h"
+#include "responsive_grid.h"
 #include "../misc/tool_catalog.h"
 
 #include <godot_cpp/classes/control.hpp>
@@ -13,6 +15,8 @@
 #include <godot_cpp/classes/color_picker_button.hpp>
 #include <godot_cpp/classes/editor_resource_preview.hpp>
 #include <godot_cpp/classes/input_event.hpp>
+
+#include <vector>
 
 using namespace godot;
 
@@ -29,12 +33,12 @@ private:
     Color _selectedColor = Color(0, 0, 0, 1.0);
 
     FlowContainer *_brushesContainer = nullptr;
-    FlowContainer *_toolTypesContainer = nullptr;
+    std::vector<ToolPreview *> _toolPreviews = std::vector<ToolPreview *>();
     FlowContainer *_texturesContainer = nullptr;
     FlowContainer *_foliagesContainer = nullptr;
     FlowContainer *_objectsContainer = nullptr;
     FlowContainer *_metaInfoLayersContainer = nullptr;
-    VBoxContainer *_toolOptionsContainer = nullptr;
+    ResponsiveGrid *_toolOptionsContainer = nullptr;
     const ToolCatalogEntry *_toolOptionsEntry = nullptr;
     Slider *_brushSizeSlider = nullptr;
     Slider *_brushStrengthSlider = nullptr;

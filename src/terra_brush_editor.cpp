@@ -660,6 +660,8 @@ void TerraBrushEditor::onColorSelected(const Color value) {
 }
 
 void TerraBrushEditor::updateCurrentTool() {
+    updateBrushTint();
+
     if (!_enabled || _terraBrushNode == nullptr || _containerNode == nullptr) {
         return;
     }
@@ -781,6 +783,13 @@ void TerraBrushEditor::updateAutoAddZonesSetting() {
     emit_signal("autoAddZoneChanged", _autoAddZones);
 }
 
+// The brush cursor follows the effective tool (so Ctrl/Shift change it live)
+void TerraBrushEditor::updateBrushTint() {
+    if (_brushDecal != nullptr) {
+        _brushDecal->setTint(ToolCatalog::getToolColor(get_selectedToolType()));
+    }
+}
+
 void TerraBrushEditor::updateBrushImage() {
     if (!_originalBrushImage.is_null()) {
         _brushImage = Ref<Image>(memnew(Image));
@@ -882,6 +891,7 @@ void TerraBrushEditor::set_enabled(const bool value) {
         add_child(_brushDecal);
 
         _brushDecal->setSize(_brushSize);
+        updateBrushTint();
         updateBrushImage();
 
         _toolInfo = memnew(ToolInfo);

@@ -23,12 +23,12 @@ void ToolsPieMenu::_ready() {
     _pieMenu->set_label("Tools");
     _pieMenu->set_anchors_and_offsets_preset(LayoutPreset::PRESET_TOP_LEFT);
 
-    int previousGroup = -1;
+    int previousCategory = -1;
     for (const ToolCatalogEntry &entry : ToolCatalog::getEntries()) {
-        if (previousGroup != -1 && entry.pieGroup != previousGroup) {
+        if (previousCategory != -1 && entry.category != previousCategory) {
             _pieMenu->add_child(memnew(Control)); // Splitter
         }
-        previousGroup = entry.pieGroup;
+        previousCategory = entry.category;
 
         ToolPreview *toolPreview = memnew(ToolPreview);
         toolPreview->set_toolEntry(&entry);

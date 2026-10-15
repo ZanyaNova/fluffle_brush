@@ -5,10 +5,6 @@
 
 using namespace godot;
 
-// Tints of the glyph of paired tools
-static const Color AddToolTint = Color(0.42f, 0.85f, 0.45f, 1.0f);
-static const Color RemoveToolTint = Color(1.0f, 0.42f, 0.38f, 1.0f);
-
 void ToolPreview::_bind_methods() {
 
 }
@@ -65,9 +61,5 @@ void ToolPreview::updateVariant() {
         setTextureImage(get_buttonImage());
     }
 
-    if (_entry->isPaired()) {
-        set_iconTint(remove ? RemoveToolTint : AddToolTint);
-    } else {
-        set_iconTint(getEditorColor("font_color", "Editor", Color(1, 1, 1, 1)));
-    }
+    set_iconTint(ToolCatalog::getToolColor(_toolType));
 }

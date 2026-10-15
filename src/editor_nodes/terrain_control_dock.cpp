@@ -1,6 +1,7 @@
 #include "terrain_control_dock.h"
 
 #include "tool_preview.h"
+#include "responsive_grid.h"
 #include "dock_preview_button.h"
 #include "../terra_brush.h"
 #include "../misc/custom_content_loader.h"
@@ -91,9 +92,7 @@ void TerrainControlDock::initializeBrushes() {
 }
 
 void TerrainControlDock::initializeToolPreview() {
-    for (int i = 0; i < _toolTypesContainer->get_child_count(); i++) {
-        Node *childNode = _toolTypesContainer->get_child(i);
-        ToolPreview *toolPreview = Object::cast_to<ToolPreview>(childNode);
+    for (ToolPreview *toolPreview : _toolPreviews) {
         toolPreview->set_onSelect(Callable(this, "onToolPreviewPressed").bind(toolPreview->get_toolEntry()->addTool));
     }
 
@@ -127,9 +126,7 @@ void TerrainControlDock::updateSelectedBrush() {
 }
 
 void TerrainControlDock::updateSelectedTerrainTool() {
-    for (int i = 0; i < _toolTypesContainer->get_child_count(); i++) {
-        Node *childNode = _toolTypesContainer->get_child(i);
-        ToolPreview *toolPreview = Object::cast_to<ToolPreview>(childNode);
+    for (ToolPreview *toolPreview : _toolPreviews) {
         const ToolCatalogEntry *entry = toolPreview->get_toolEntry();
 
         if (entry != nullptr && ToolCatalog::findEntry(_selectedTool) == entry) {
@@ -153,11 +150,7 @@ void TerrainControlDock::updateToolOptions() {
     }
     _toolOptionsEntry = entry;
 
-    while (_toolOptionsContainer->get_child_count() > 0) {
-        Node *child = _toolOptionsContainer->get_child(0);
-        _toolOptionsContainer->remove_child(child);
-        child->queue_free();
-    }
+    _toolOptionsContainer->clearRows();
 
     if (entry != nullptr) {
         buildToolOptions(*entry);
@@ -167,7 +160,8 @@ void TerrainControlDock::updateToolOptions() {
 }
 
 // Adds the settings and debug view controls of a tool to _toolOptionsContainer.
-// To give a tool options add a case here (identified by entry.addTool) that adds its controls to the container.
+// To give a tool options add a case here (identified by entry.addTool) that adds rows to the container with _toolOptionsContainer->addRow(name, control).
+// Toggles are added with expand = false.
 void TerrainControlDock::buildToolOptions(const ToolCatalogEntry &entry) {
     switch (entry.addTool) {
         default:
@@ -377,46 +371,41 @@ void TerrainControlDock::buildLayout() {
                             toolsVBoxContainer->set_v_size_flags(SizeFlags::SIZE_EXPAND_FILL);
                             toolsScrollContainer->add_child(toolsVBoxContainer);
                             { // VBoxContainer
-                                _toolTypesContainer = memnew(HFlowContainer);
-                                toolsVBoxContainer->add_child(_toolTypesContainer);
-                                { // HFlowContainer
-                                    for (const ToolCatalogEntry &entry : ToolCatalog::getEntries()) {
-                                        ToolPreview *toolPreview = memnew(ToolPreview);
-                                        toolPreview->set_toolEntry(&entry);
-                                        _toolTypesContainer->add_child(toolPreview);
+                                // One grid per tool category
+                                for (int category = 0; category < ToolCategory::TOOLCATEGORY_COUNT; category++) {
+                                    HFlowContainer *toolsGridContainer = memnew(HFlowContainer);
+                                    toolsVBoxContainer->add_child(toolsGridContainer);
+                                    { // HFlowContainer
+                                        for (const ToolCatalogEntry &entry : ToolCatalog::getEntries()) {
+                                            if (entry.category != category) continue;
+
+                                            ToolPreview *toolPreview = memnew(ToolPreview);
+                                            toolPreview->set_toolEntry(&entry);
+                                            toolPreview->set_dimWhenInactive(true);
+                                            toolsGridContainer->add_child(toolPreview);
+                                            _toolPreviews.push_back(toolPreview);
+                                        }
                                     }
                                 }
 
-                                VBoxContainer *toolsBrushSizeVBoxContainer = memnew(VBoxContainer);
-                                toolsVBoxContainer->add_child(toolsBrushSizeVBoxContainer);
-                                { // VBoxContainer
-                                    Label *label = memnew(Label);
-                                    label->set_text("Brush size");
-                                    toolsBrushSizeVBoxContainer->add_child(label);
-
+                                ResponsiveGrid *brushSettingsGrid = memnew(ResponsiveGrid);
+                                toolsVBoxContainer->add_child(brushSettingsGrid);
+                                { // ResponsiveGrid
                                     _brushSizeSlider = memnew(HSlider);
                                     _brushSizeSlider->set_min(1.0);
                                     _brushSizeSlider->set_max(200.0);
                                     _brushSizeSlider->set_value(1.0);
-                                    toolsBrushSizeVBoxContainer->add_child(_brushSizeSlider);
-                                }
-
-                                VBoxContainer *toolsBrushStrengthVBoxContainer = memnew(VBoxContainer);
-                                toolsVBoxContainer->add_child(toolsBrushStrengthVBoxContainer);
-                                { // VBoxContainer
-                                    Label *label = memnew(Label);
-                                    label->set_text("Brush strength");
-                                    toolsBrushStrengthVBoxContainer->add_child(label);
+                                    brushSettingsGrid->addRow("Brush size", _brushSizeSlider);
 
                                     _brushStrengthSlider = memnew(HSlider);
                                     _brushStrengthSlider->set_min(0.01);
                                     _brushStrengthSlider->set_max(1.0);
                                     _brushStrengthSlider->set_value(0.01);
                                     _brushStrengthSlider->set_step(0.01);
-                                    toolsBrushStrengthVBoxContainer->add_child(_brushStrengthSlider);
+                                    brushSettingsGrid->addRow("Brush strength", _brushStrengthSlider);
                                 }
 
-                                _toolOptionsContainer = memnew(VBoxContainer);
+                                _toolOptionsContainer = memnew(ResponsiveGrid);
                                 _toolOptionsContainer->set_visible(false); // Only visible when the selected tool has options
                                 toolsVBoxContainer->add_child(_toolOptionsContainer);
 

@@ -91,6 +91,7 @@ private:
     void onCustomContentSelectorMetaInfoSelected(const int index);
     void onColorSelected(const Color value);
     void updateCurrentTool();
+    void updateBrushTint();
     Ref<ToolBase> getToolForType(TerrainToolType toolType);
     void beforeDeselectTool();
     void updateAutoAddZonesSetting();

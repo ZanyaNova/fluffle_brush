@@ -125,6 +125,10 @@ void DockPreviewButton::set_blackBackground(const bool value) {
     _blackBackground = value;
 }
 
+void DockPreviewButton::set_dimWhenInactive(const bool value) {
+    _dimWhenInactive = value;
+}
+
 void DockPreviewButton::set_iconTint(const Color value) {
     _iconTint = value;
 
@@ -195,7 +199,28 @@ Ref<StyleBox> DockPreviewButton::getBackgroundStyle(DrawMode drawMode) {
 }
 
 void DockPreviewButton::drawBackground(DrawMode drawMode) {
-    draw_style_box(getBackgroundStyle(drawMode), Rect2(Vector2(), get_size()));
+    Rect2 rect = Rect2(Vector2(), get_size());
+    draw_style_box(getBackgroundStyle(drawMode), rect);
+
+    bool isPressed = drawMode == DrawMode::DRAW_PRESSED || drawMode == DrawMode::DRAW_HOVER_PRESSED;
+    if (isPressed && !_blackBackground) {
+        // Same accent outline the selected brushes have (the editor Button style has none)
+        if (_outlineStyle.is_null()) {
+            _outlineStyle = Ref<StyleBoxFlat>(memnew(StyleBoxFlat));
+            _outlineStyle->set_draw_center(false);
+            _outlineStyle->set_border_width_all(2);
+            _outlineStyle->set_corner_radius_all(3);
+        }
+        _outlineStyle->set_border_color(getEditorColor("accent_color", "Editor", Color::html("#419bf9")));
+        draw_style_box(_outlineStyle, rect);
+    }
+
+    if (_dimWhenInactive) {
+        float opacity = isPressed ? 1.0f : (drawMode == DrawMode::DRAW_HOVER ? 0.9f : 0.7f);
+        if (get_modulate().a != opacity) {
+            set_modulate(Color(1, 1, 1, opacity));
+        }
+    }
 }
 
 void DockPreviewButton::setTextureColor(DrawMode drawMode) {
