@@ -9,6 +9,8 @@
 #include <godot_cpp/classes/property_tweener.hpp>
 #include <godot_cpp/classes/scene_tree.hpp>
 #include <godot_cpp/classes/engine.hpp>
+#include <godot_cpp/classes/theme.hpp>
+#include <godot_cpp/classes/style_box.hpp>
 
 using namespace godot;
 
@@ -19,7 +21,11 @@ void DockPreviewButton::_bind_methods() {
 
 void DockPreviewButton::_notification(int what) {
     if (what == NOTIFICATION_DRAW) {
-        setTextureColor(get_draw_mode());
+        if (_iconType == IconType::Square) {
+            drawBackground(get_draw_mode());
+        } else {
+            setTextureColor(get_draw_mode());
+        }
     }
 }
 
@@ -71,11 +77,7 @@ void DockPreviewButton::_ready() {
 
     calculateTextures();
 
-    Color iconsColor = ProjectSettings::get_singleton()->get_setting(SettingContants::IconsColor(), SettingContants::IconsColorDefaultValue());
-
-    _normalColor = iconsColor;
-    _hoverColor = _normalColor.lightened(0.4f);
-    _pressedColor = _normalColor.lightened(0.5f);
+    _textureRect->set_modulate(_iconTint);
 
     if (_marginContainer != nullptr) {
         if (_margin > 0) {
@@ -119,10 +121,33 @@ void DockPreviewButton::set_onSelect(const Callable value) {
     _onSelect = value;
 }
 
+void DockPreviewButton::set_blackBackground(const bool value) {
+    _blackBackground = value;
+}
+
+void DockPreviewButton::set_iconTint(const Color value) {
+    _iconTint = value;
+
+    if (_textureRect != nullptr) {
+        _textureRect->set_modulate(_iconTint);
+    }
+}
+
+Color DockPreviewButton::getEditorColor(const StringName &name, const StringName &themeType, const Color &fallback) {
+    if (Engine::get_singleton()->is_editor_hint() && EditorInterface::get_singleton() != nullptr) {
+        Ref<Theme> editorTheme = EditorInterface::get_singleton()->get_editor_theme();
+        if (editorTheme.is_valid() && editorTheme->has_color(name, themeType)) {
+            return editorTheme->get_color(name, themeType);
+        }
+    }
+
+    return fallback;
+}
+
 void DockPreviewButton::calculateTextures() {
     switch (_iconType) {
         case IconType::Square:
-            set_texture_normal(_textureSquare);
+            // The square background is drawn with a stylebox (see drawBackground)
             break;
         case IconType::Circle:
             set_texture_normal(_textureCircle);
@@ -133,7 +158,58 @@ void DockPreviewButton::calculateTextures() {
     }
 }
 
+Ref<StyleBox> DockPreviewButton::getBackgroundStyle(DrawMode drawMode) {
+    bool isPressed = drawMode == DrawMode::DRAW_PRESSED || drawMode == DrawMode::DRAW_HOVER_PRESSED;
+    bool isHover = drawMode == DrawMode::DRAW_HOVER || drawMode == DrawMode::DRAW_HOVER_PRESSED;
+
+    Color accentColor = getEditorColor("accent_color", "Editor", Color::html("#419bf9"));
+
+    if (!_blackBackground) {
+        if (Engine::get_singleton()->is_editor_hint() && EditorInterface::get_singleton() != nullptr) {
+            Ref<Theme> editorTheme = EditorInterface::get_singleton()->get_editor_theme();
+            StringName styleName = drawMode == DrawMode::DRAW_HOVER_PRESSED ? "hover_pressed" : (isPressed ? "pressed" : (isHover ? "hover" : "normal"));
+            if (editorTheme.is_valid() && editorTheme->has_stylebox(styleName, "Button")) {
+                return editorTheme->get_stylebox(styleName, "Button");
+            }
+        }
+    }
+
+    if (_flatStyle.is_null()) {
+        _flatStyle = Ref<StyleBoxFlat>(memnew(StyleBoxFlat));
+        _flatStyle->set_corner_radius_all(_blackBackground ? 6 : 3);
+    }
+
+    Color backgroundColor = _blackBackground ? Color(0, 0, 0, 1) : getEditorColor("dark_color_3", "Editor", Color(0.2f, 0.2f, 0.2f, 1));
+    if (isHover) {
+        backgroundColor = _blackBackground ? Color(0.15f, 0.15f, 0.15f, 1) : backgroundColor.lightened(0.2f);
+    }
+    if (isPressed && !_blackBackground) {
+        backgroundColor = backgroundColor.lerp(accentColor, 0.35f);
+    }
+
+    _flatStyle->set_bg_color(backgroundColor);
+    _flatStyle->set_border_width_all(isPressed ? 2 : 0);
+    _flatStyle->set_border_color(accentColor);
+
+    return _flatStyle;
+}
+
+void DockPreviewButton::drawBackground(DrawMode drawMode) {
+    draw_style_box(getBackgroundStyle(drawMode), Rect2(Vector2(), get_size()));
+}
+
 void DockPreviewButton::setTextureColor(DrawMode drawMode) {
+    // Frame colors come from the editor theme so the buttons follow it
+    Color baseColor = getEditorColor("base_color", "Editor", Color::html("#00151F"));
+    Color accentColor = getEditorColor("accent_color", "Editor", Color::html("#419bf9"));
+    if (_blackBackground) {
+        baseColor = Color(0, 0, 0, 1);
+    }
+
+    _normalColor = baseColor;
+    _hoverColor = baseColor.lightened(0.3f);
+    _pressedColor = accentColor;
+
     Color newColor = _normalColor;
 
     switch(drawMode) {

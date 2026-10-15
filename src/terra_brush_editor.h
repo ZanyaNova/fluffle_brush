@@ -41,6 +41,8 @@ private:
     Ref<ToolBase> _currentTool = nullptr;
     TerrainToolType _currentToolType = TerrainToolType::TERRAINTOOLTYPE_TERRAINADD;
     TerrainToolType _temporaryTool = TerrainToolType::TERRAINTOOLTYPE_NONE;
+    bool _shiftPressed = false;
+    bool _ctrlPressed = false;
     Ref<Image> _brushImage = nullptr;
     Ref<Image> _originalBrushImage = nullptr;
     int _brushSize = 0;
@@ -94,6 +96,8 @@ private:
     void updateAutoAddZonesSetting();
     void updateBrushImage();
     void setShiftPressed(const bool pressed);
+    void setCtrlPressed(const bool pressed);
+    void updateTemporaryTool();
     Vector2 getToolSpawnPosition(Viewport *viewport) const;
 
 protected:

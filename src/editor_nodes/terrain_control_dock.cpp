@@ -6,6 +6,7 @@
 #include "../misc/custom_content_loader.h"
 #include "../misc/enums.h"
 #include "../misc/utils.h"
+#include "../misc/tool_catalog.h"
 
 #include <godot_cpp/classes/margin_container.hpp>
 #include <godot_cpp/classes/v_box_container.hpp>
@@ -26,6 +27,7 @@ void TerrainControlDock::_bind_methods() {
     ClassDB::bind_method(D_METHOD("onSlopeAngleValueChange", "value"), &TerrainControlDock::onSlopeAngleValueChange);
     ClassDB::bind_method(D_METHOD("onSelectedBrushIndexChange", "index"), &TerrainControlDock::onSelectedBrushIndexChange);
     ClassDB::bind_method(D_METHOD("onSelectedToolTypeChange", "toolType"), &TerrainControlDock::onSelectedToolTypeChange);
+    ClassDB::bind_method(D_METHOD("onToolPreviewPressed", "entryTool"), &TerrainControlDock::onToolPreviewPressed);
     ClassDB::bind_method(D_METHOD("onSelectedTextureIndexChange", "index"), &TerrainControlDock::onSelectedTextureIndexChange);
     ClassDB::bind_method(D_METHOD("onSelectedFoliageIndexChange", "index"), &TerrainControlDock::onSelectedFoliageIndexChange);
     ClassDB::bind_method(D_METHOD("onSelectedObjectIndexChange", "index"), &TerrainControlDock::onSelectedObjectIndexChange);
@@ -92,10 +94,11 @@ void TerrainControlDock::initializeToolPreview() {
     for (int i = 0; i < _toolTypesContainer->get_child_count(); i++) {
         Node *childNode = _toolTypesContainer->get_child(i);
         ToolPreview *toolPreview = Object::cast_to<ToolPreview>(childNode);
-        toolPreview->set_onSelect(Callable(this, "onSelectedToolTypeChange").bind(toolPreview->get_toolType()));
+        toolPreview->set_onSelect(Callable(this, "onToolPreviewPressed").bind(toolPreview->get_toolEntry()->addTool));
     }
 
     updateSelectedTerrainTool();
+    updateToolOptions();
 }
 
 void TerrainControlDock::initializeTextures() {
@@ -127,7 +130,49 @@ void TerrainControlDock::updateSelectedTerrainTool() {
     for (int i = 0; i < _toolTypesContainer->get_child_count(); i++) {
         Node *childNode = _toolTypesContainer->get_child(i);
         ToolPreview *toolPreview = Object::cast_to<ToolPreview>(childNode);
-        toolPreview->set_pressed(toolPreview->get_toolType() == _selectedTool);
+        const ToolCatalogEntry *entry = toolPreview->get_toolEntry();
+
+        if (entry != nullptr && ToolCatalog::findEntry(_selectedTool) == entry) {
+            // The button shows the selected variant (also while a temporary tool is active)
+            toolPreview->showTool(_selectedTool);
+            toolPreview->set_pressed(true);
+        } else {
+            if (entry != nullptr) {
+                toolPreview->showTool(ToolCatalog::getLastUsedTool(*entry));
+            }
+            toolPreview->set_pressed(false);
+        }
+    }
+}
+
+// The options of the selected tool are rebuilt only when the selected tool changes, not when switching between its + and - variants
+void TerrainControlDock::updateToolOptions() {
+    const ToolCatalogEntry *entry = ToolCatalog::findEntry(_selectedTool);
+    if (entry == _toolOptionsEntry) {
+        return;
+    }
+    _toolOptionsEntry = entry;
+
+    while (_toolOptionsContainer->get_child_count() > 0) {
+        Node *child = _toolOptionsContainer->get_child(0);
+        _toolOptionsContainer->remove_child(child);
+        child->queue_free();
+    }
+
+    if (entry != nullptr) {
+        buildToolOptions(*entry);
+    }
+
+    _toolOptionsContainer->set_visible(_toolOptionsContainer->get_child_count() > 0);
+}
+
+// Adds the settings and debug view controls of a tool to _toolOptionsContainer.
+// To give a tool options add a case here (identified by entry.addTool) that adds its controls to the container.
+void TerrainControlDock::buildToolOptions(const ToolCatalogEntry &entry) {
+    switch (entry.addTool) {
+        default:
+            // No tool has options yet
+            break;
     }
 }
 
@@ -192,6 +237,21 @@ void TerrainControlDock::onSelectedBrushIndexChange(const int index) {
     emit_signal("brushSelected", index);
 }
 
+// Pressing a button selects the last used variant of its tool. Pressing the selected button toggles between + and -.
+void TerrainControlDock::onToolPreviewPressed(const TerrainToolType entryTool) {
+    const ToolCatalogEntry *entry = ToolCatalog::findEntry(entryTool);
+    if (entry == nullptr) {
+        return;
+    }
+
+    TerrainToolType toolType = ToolCatalog::getLastUsedTool(*entry);
+    if (entry->isPaired() && ToolCatalog::findEntry(_selectedTool) == entry) {
+        toolType = ToolCatalog::getAlternateTool(_selectedTool);
+    }
+
+    onSelectedToolTypeChange(toolType);
+}
+
 void TerrainControlDock::onSelectedToolTypeChange(const TerrainToolType toolType) {
     selectToolType(toolType);
     emit_signal("toolTypeSelected", toolType);
@@ -244,6 +304,7 @@ void TerrainControlDock::setSelectedBrushIndex(const int index) {
 void TerrainControlDock::selectToolType(const TerrainToolType toolType) {
     _selectedTool = toolType;
     updateSelectedTerrainTool();
+    updateToolOptions();
 }
 
 void TerrainControlDock::setSelectedTextureIndex(const int index) {
@@ -319,155 +380,11 @@ void TerrainControlDock::buildLayout() {
                                 _toolTypesContainer = memnew(HFlowContainer);
                                 toolsVBoxContainer->add_child(_toolTypesContainer);
                                 { // HFlowContainer
-                                    ToolPreview *toolPreview = memnew(ToolPreview);
-                                    toolPreview->set_toolType(TerrainToolType::TERRAINTOOLTYPE_TERRAINADD);
-                                    toolPreview->set_buttonImage(ResourceLoader::get_singleton()->load("res://addons/terrabrush/Assets/Icons/map_add.png"));
-                                    toolPreview->set_tooltip_text("Raise terrain");
-                                    _toolTypesContainer->add_child(toolPreview);
-
-                                    toolPreview = memnew(ToolPreview);
-                                    toolPreview->set_toolType(TerrainToolType::TERRAINTOOLTYPE_TERRAINREMOVE);
-                                    toolPreview->set_buttonImage(ResourceLoader::get_singleton()->load("res://addons/terrabrush/Assets/Icons/map_remove.png"));
-                                    toolPreview->set_tooltip_text("Lower terrain");
-                                    _toolTypesContainer->add_child(toolPreview);
-
-                                    toolPreview = memnew(ToolPreview);
-                                    toolPreview->set_toolType(TerrainToolType::TERRAINTOOLTYPE_TERRAINSMOOTH);
-                                    toolPreview->set_buttonImage(ResourceLoader::get_singleton()->load("res://addons/terrabrush/Assets/Icons/map_smooth.png"));
-                                    toolPreview->set_tooltip_text("Smooth terrain");
-                                    _toolTypesContainer->add_child(toolPreview);
-
-                                    toolPreview = memnew(ToolPreview);
-                                    toolPreview->set_toolType(TerrainToolType::TERRAINTOOLTYPE_TERRAINFLATTEN);
-                                    toolPreview->set_buttonImage(ResourceLoader::get_singleton()->load("res://addons/terrabrush/Assets/Icons/map_flatten.png"));
-                                    toolPreview->set_tooltip_text("Flatten terrain");
-                                    _toolTypesContainer->add_child(toolPreview);
-
-                                    toolPreview = memnew(ToolPreview);
-                                    toolPreview->set_toolType(TerrainToolType::TERRAINTOOLTYPE_TERRAINSETHEIGHT);
-                                    toolPreview->set_buttonImage(ResourceLoader::get_singleton()->load("res://addons/terrabrush/Assets/Icons/map_set_height.png"));
-                                    toolPreview->set_tooltip_text("Set terrain height");
-                                    _toolTypesContainer->add_child(toolPreview);
-
-                                    toolPreview = memnew(ToolPreview);
-                                    toolPreview->set_toolType(TerrainToolType::TERRAINTOOLTYPE_TERRAINSETANGLE);
-                                    toolPreview->set_buttonImage(ResourceLoader::get_singleton()->load("res://addons/terrabrush/Assets/Icons/map_set_angle.png"));
-                                    toolPreview->set_tooltip_text("Set terrain angle");
-                                    _toolTypesContainer->add_child(toolPreview);
-
-                                    toolPreview = memnew(ToolPreview);
-                                    toolPreview->set_toolType(TerrainToolType::TERRAINTOOLTYPE_COLORADD);
-                                    toolPreview->set_buttonImage(ResourceLoader::get_singleton()->load("res://addons/terrabrush/Assets/Icons/color_add.png"));
-                                    toolPreview->set_tooltip_text("Add color");
-                                    _toolTypesContainer->add_child(toolPreview);
-
-                                    toolPreview = memnew(ToolPreview);
-                                    toolPreview->set_toolType(TerrainToolType::TERRAINTOOLTYPE_COLORREMOVE);
-                                    toolPreview->set_buttonImage(ResourceLoader::get_singleton()->load("res://addons/terrabrush/Assets/Icons/color_remove.png"));
-                                    toolPreview->set_tooltip_text("Remove color");
-                                    _toolTypesContainer->add_child(toolPreview);
-
-                                    toolPreview = memnew(ToolPreview);
-                                    toolPreview->set_toolType(TerrainToolType::TERRAINTOOLTYPE_PAINT);
-                                    toolPreview->set_buttonImage(ResourceLoader::get_singleton()->load("res://addons/terrabrush/Assets/Icons/paint.png"));
-                                    toolPreview->set_tooltip_text("Paint texture");
-                                    _toolTypesContainer->add_child(toolPreview);
-
-                                    toolPreview = memnew(ToolPreview);
-                                    toolPreview->set_toolType(TerrainToolType::TERRAINTOOLTYPE_FOLIAGEADD);
-                                    toolPreview->set_buttonImage(ResourceLoader::get_singleton()->load("res://addons/terrabrush/Assets/Icons/foliage_add.png"));
-                                    toolPreview->set_tooltip_text("Add foliage");
-                                    _toolTypesContainer->add_child(toolPreview);
-
-                                    toolPreview = memnew(ToolPreview);
-                                    toolPreview->set_toolType(TerrainToolType::TERRAINTOOLTYPE_FOLIAGEREMOVE);
-                                    toolPreview->set_buttonImage(ResourceLoader::get_singleton()->load("res://addons/terrabrush/Assets/Icons/foliage_remove.png"));
-                                    toolPreview->set_tooltip_text("Remove foliage");
-                                    _toolTypesContainer->add_child(toolPreview);
-
-                                    toolPreview = memnew(ToolPreview);
-                                    toolPreview->set_toolType(TerrainToolType::TERRAINTOOLTYPE_OBJECTADD);
-                                    toolPreview->set_buttonImage(ResourceLoader::get_singleton()->load("res://addons/terrabrush/Assets/Icons/object_add.png"));
-                                    toolPreview->set_tooltip_text("Add objects");
-                                    _toolTypesContainer->add_child(toolPreview);
-
-                                    toolPreview = memnew(ToolPreview);
-                                    toolPreview->set_toolType(TerrainToolType::TERRAINTOOLTYPE_OBJECTREMOVE);
-                                    toolPreview->set_buttonImage(ResourceLoader::get_singleton()->load("res://addons/terrabrush/Assets/Icons/object_remove.png"));
-                                    toolPreview->set_tooltip_text("Remove objects");
-                                    _toolTypesContainer->add_child(toolPreview);
-
-                                    toolPreview = memnew(ToolPreview);
-                                    toolPreview->set_toolType(TerrainToolType::TERRAINTOOLTYPE_WATERADD);
-                                    toolPreview->set_buttonImage(ResourceLoader::get_singleton()->load("res://addons/terrabrush/Assets/Icons/water_add.png"));
-                                    toolPreview->set_tooltip_text("Add water");
-                                    _toolTypesContainer->add_child(toolPreview);
-
-                                    toolPreview = memnew(ToolPreview);
-                                    toolPreview->set_toolType(TerrainToolType::TERRAINTOOLTYPE_WATERREMOVE);
-                                    toolPreview->set_buttonImage(ResourceLoader::get_singleton()->load("res://addons/terrabrush/Assets/Icons/water_remove.png"));
-                                    toolPreview->set_tooltip_text("Remove water");
-                                    _toolTypesContainer->add_child(toolPreview);
-
-                                    toolPreview = memnew(ToolPreview);
-                                    toolPreview->set_toolType(TerrainToolType::TERRAINTOOLTYPE_WATERFLOWADD);
-                                    toolPreview->set_buttonImage(ResourceLoader::get_singleton()->load("res://addons/terrabrush/Assets/Icons/flow_add.png"));
-                                    toolPreview->set_tooltip_text("Add water flow");
-                                    _toolTypesContainer->add_child(toolPreview);
-
-                                    toolPreview = memnew(ToolPreview);
-                                    toolPreview->set_toolType(TerrainToolType::TERRAINTOOLTYPE_WATERFLOWREMOVE);
-                                    toolPreview->set_buttonImage(ResourceLoader::get_singleton()->load("res://addons/terrabrush/Assets/Icons/flow_remove.png"));
-                                    toolPreview->set_tooltip_text("Remove water flow");
-                                    _toolTypesContainer->add_child(toolPreview);
-
-                                    toolPreview = memnew(ToolPreview);
-                                    toolPreview->set_toolType(TerrainToolType::TERRAINTOOLTYPE_SNOWADD);
-                                    toolPreview->set_buttonImage(ResourceLoader::get_singleton()->load("res://addons/terrabrush/Assets/Icons/snow_add.png"));
-                                    toolPreview->set_tooltip_text("Add snow");
-                                    _toolTypesContainer->add_child(toolPreview);
-
-                                    toolPreview = memnew(ToolPreview);
-                                    toolPreview->set_toolType(TerrainToolType::TERRAINTOOLTYPE_SNOWREMOVE);
-                                    toolPreview->set_buttonImage(ResourceLoader::get_singleton()->load("res://addons/terrabrush/Assets/Icons/snow_remove.png"));
-                                    toolPreview->set_tooltip_text("Remove snow");
-                                    _toolTypesContainer->add_child(toolPreview);
-
-                                    toolPreview = memnew(ToolPreview);
-                                    toolPreview->set_toolType(TerrainToolType::TERRAINTOOLTYPE_HOLEADD);
-                                    toolPreview->set_buttonImage(ResourceLoader::get_singleton()->load("res://addons/terrabrush/Assets/Icons/holes_add.png"));
-                                    toolPreview->set_tooltip_text("Add hole");
-                                    _toolTypesContainer->add_child(toolPreview);
-
-                                    toolPreview = memnew(ToolPreview);
-                                    toolPreview->set_toolType(TerrainToolType::TERRAINTOOLTYPE_HOLEREMOVE);
-                                    toolPreview->set_buttonImage(ResourceLoader::get_singleton()->load("res://addons/terrabrush/Assets/Icons/holes_remove.png"));
-                                    toolPreview->set_tooltip_text("Remove hole");
-                                    _toolTypesContainer->add_child(toolPreview);
-
-                                    toolPreview = memnew(ToolPreview);
-                                    toolPreview->set_toolType(TerrainToolType::TERRAINTOOLTYPE_LOCKADD);
-                                    toolPreview->set_buttonImage(ResourceLoader::get_singleton()->load("res://addons/terrabrush/Assets/Icons/lock_add.png"));
-                                    toolPreview->set_tooltip_text("Lock");
-                                    _toolTypesContainer->add_child(toolPreview);
-
-                                    toolPreview = memnew(ToolPreview);
-                                    toolPreview->set_toolType(TerrainToolType::TERRAINTOOLTYPE_LOCKREMOVE);
-                                    toolPreview->set_buttonImage(ResourceLoader::get_singleton()->load("res://addons/terrabrush/Assets/Icons/lock_remove.png"));
-                                    toolPreview->set_tooltip_text("Unlock");
-                                    _toolTypesContainer->add_child(toolPreview);
-
-                                    toolPreview = memnew(ToolPreview);
-                                    toolPreview->set_toolType(TerrainToolType::TERRAINTOOLTYPE_METAINFOADD);
-                                    toolPreview->set_buttonImage(ResourceLoader::get_singleton()->load("res://addons/terrabrush/Assets/Icons/tag_add.png"));
-                                    toolPreview->set_tooltip_text("Add meta info");
-                                    _toolTypesContainer->add_child(toolPreview);
-
-                                    toolPreview = memnew(ToolPreview);
-                                    toolPreview->set_toolType(TerrainToolType::TERRAINTOOLTYPE_METAINFOREMOVE);
-                                    toolPreview->set_buttonImage(ResourceLoader::get_singleton()->load("res://addons/terrabrush/Assets/Icons/tag_remove.png"));
-                                    toolPreview->set_tooltip_text("Remove meta info");
-                                    _toolTypesContainer->add_child(toolPreview);
+                                    for (const ToolCatalogEntry &entry : ToolCatalog::getEntries()) {
+                                        ToolPreview *toolPreview = memnew(ToolPreview);
+                                        toolPreview->set_toolEntry(&entry);
+                                        _toolTypesContainer->add_child(toolPreview);
+                                    }
                                 }
 
                                 VBoxContainer *toolsBrushSizeVBoxContainer = memnew(VBoxContainer);
@@ -498,6 +415,10 @@ void TerrainControlDock::buildLayout() {
                                     _brushStrengthSlider->set_step(0.01);
                                     toolsBrushStrengthVBoxContainer->add_child(_brushStrengthSlider);
                                 }
+
+                                _toolOptionsContainer = memnew(VBoxContainer);
+                                _toolOptionsContainer->set_visible(false); // Only visible when the selected tool has options
+                                toolsVBoxContainer->add_child(_toolOptionsContainer);
 
                                 VBoxContainer *slopeValueVBoxContainer = memnew(VBoxContainer);
                                 toolsVBoxContainer->add_child(slopeValueVBoxContainer);
