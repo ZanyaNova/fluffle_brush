@@ -16,11 +16,15 @@
 #include <godot_cpp/classes/collision_shape3d.hpp>
 #include <godot_cpp/classes/multi_mesh.hpp>
 #include <godot_cpp/classes/mesh_instance3d.hpp>
+#include <godot_cpp/classes/multi_mesh_instance3d.hpp>
+#include <godot_cpp/classes/shape3d.hpp>
+#include <godot_cpp/classes/material.hpp>
 #include <godot_cpp/classes/thread.hpp>
 #include <godot_cpp/variant/typed_dictionary.hpp>
 
 #include <unordered_set>
 #include <unordered_map>
+#include <vector>
 
 using namespace godot;
 
@@ -96,32 +100,32 @@ private:
         BlueNoiseOffsetY = 8,
     };
 
-    // Sadly, we gotta use dictionary key here instead of complexe objects (that makes it really more simple instead of creating a complexe type to hold two properties internally)
-    // The original Definition of this object was :
-    // internal class MultiMeshInstanceInfo {
-    //     public ObjectOctreeLODMeshDefinitionResource LODMeshDefinition { get;set; }
-    //     public MultiMeshInstance3D MultiMeshInstance { get;set; }
-    // }
-    static constexpr const char* MultiMeshInstanceInfo_LODMeshDefinitionKey = "LODMeshDefinition";
-    static constexpr const char* MultiMeshInstanceInfo_MultiMeshInstanceKey = "MultiMeshInstance";
+    // One MultiMeshInstance3D per mesh and lod level
+    struct LODMeshInstance {
+        Vector3 scale = Vector3(1, 1, 1);
+        MultiMeshInstance3D *multiMeshInstance = nullptr;
+    };
 
-    // Sadly, we gotta use dictionary key here instead of complexe objects (that makes it really more simple instead of creating a complexe type to hold two properties internally)
-    // The original Definition of this object was :
-    // internal class CollisionShapeInfoInfo {
-    //     public Vector3 Offset { get;set; } = Vector3.Zero;
-    //     public Shape3D Shape { get;set; }
-    // }
-    static constexpr const char* CollisionShapeInfoInfo_OffsetKey = "Offset";
-    static constexpr const char* CollisionShapeInfoInfo_ShapeKey = "Shape";
+    struct CollisionShapeInfo {
+        Ref<Shape3D> shape = nullptr;
+        Vector3 offset = Vector3();
+    };
+
+    // Copied out of the lod resources so updates don't call into them for every object
+    struct LODInfo {
+        float maxDistance = 0;
+        float keepFraction = 1;
+        bool addCollision = false;
+    };
 
     StaticBody3D *_staticBodyContainer = nullptr;
     Vector3 _lastUpdatedPosition = Vector3();
     float _updateTime = 0;
     Ref<PointOctree> _octree = nullptr;
     float _maxDistance = 0;
-    TypedArray<Ref<ObjectOctreeLODDefinitionResource>> _sortedLODDefinitions = TypedArray<Ref<ObjectOctreeLODDefinitionResource>>();
-    TypedDictionary<int, Dictionary> _collisionShapes = TypedDictionary<int, Dictionary>(); // Sadly, we gotta use generic Dictonary here because the way Variant/Godot works. The origianl definition was : private Dictionary<int, CollisionShapeInfoInfo> _collisionShapes;
-    TypedDictionary<int, Array> _multiMeshIntances = TypedDictionary<int, Array>(); // Sadly, we gotta use generic Array/Dictionary here because the way Variant/Godot works. The origianl definition was : private Dictionary<int, MultiMeshInstanceInfo[]> _multiMeshIntances;
+    std::vector<LODInfo> _sortedLODs = std::vector<LODInfo>();
+    std::vector<CollisionShapeInfo> _collisionShapes = std::vector<CollisionShapeInfo>(); // Indexed by mesh index; a null shape means no collision
+    std::vector<std::vector<LODMeshInstance>> _meshInstances = std::vector<std::vector<LODMeshInstance>>(); // Indexed by mesh index, then lod index
     std::unordered_set<Ref<ObjectsOctreeNodeInfo>> _actualNodesWithCollision = std::unordered_set<Ref<ObjectsOctreeNodeInfo>>();
     Ref<CancellationSource> _cancellationTokenSource = nullptr;
     Ref<Thread> _objectsThread = nullptr;
@@ -136,8 +140,8 @@ private:
     void initializeOctree();
     void clearMeshesAndCollision();
     void waitForObjectsThread();
-    bool sortLODs(const Ref<ObjectOctreeLODDefinitionResource> &lodA, const Ref<ObjectOctreeLODDefinitionResource> &lodB);
-    Ref<ObjectOctreeLODDefinitionResource> getLODDefinitionForDistance(float distance);
+    int getLODIndexForDistance(float distance) const;
+    MultiMeshInstance3D *createMultiMeshInstance(Ref<Mesh> mesh, Ref<Material> materialOverride);
     void updateMeshes();
     void updateMeshesAsync();
     void assignMultiMesheInstances(const Ref<MultiMesh> &multiMesh, const PackedFloat32Array instances);

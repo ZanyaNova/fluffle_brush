@@ -17,7 +17,6 @@ using namespace godot;
 
 void ObjectsOctreeMultiMesh::_bind_methods() {
     ClassDB::bind_method(D_METHOD("initialize"), &ObjectsOctreeMultiMesh::initialize);
-    ClassDB::bind_method(D_METHOD("sortLODs", "lodA", "loadB"), &ObjectsOctreeMultiMesh::sortLODs);
     ClassDB::bind_method(D_METHOD("updateMeshesAsync"), &ObjectsOctreeMultiMesh::updateMeshesAsync);
     ClassDB::bind_method(D_METHOD("assignMultiMesheInstances", "multiMesh", "instances"), &ObjectsOctreeMultiMesh::assignMultiMesheInstances);
 }
@@ -117,7 +116,7 @@ void ObjectsOctreeMultiMesh::initialize() {
     initializeSortedLODs();
     initializeMeshesAndCollision();
     initializeOctree();
-    _maxDistance = Ref<ObjectOctreeLODDefinitionResource>(_sortedLODDefinitions[_sortedLODDefinitions.size() - 1])->get_maxDistance();
+    _maxDistance = _sortedLODs.back().maxDistance;
 
     _staticBodyContainer = Object::cast_to<StaticBody3D>(get_node_or_null("StaticBody"));
     if (_staticBodyContainer != nullptr) {
@@ -134,19 +133,16 @@ void ObjectsOctreeMultiMesh::initialize() {
 }
 
 void ObjectsOctreeMultiMesh::clearMeshesAndCollision() {
-    for (int i = 0; i < _multiMeshIntances.size(); i++) {
-        Array multiMeshInstanceInfos = _multiMeshIntances.values()[i];
-        for (int y = 0; y < multiMeshInstanceInfos.size(); y++) {
-            Dictionary multiMeshInstanceInfo = multiMeshInstanceInfos[y];
-            MultiMeshInstance3D *multiMeshInstance = Object::cast_to<MultiMeshInstance3D>(multiMeshInstanceInfo[MultiMeshInstanceInfo_MultiMeshInstanceKey]);
-            if (multiMeshInstance != nullptr) {
-                multiMeshInstance->queue_free();
+    for (std::vector<LODMeshInstance> &lodMeshInstances : _meshInstances) {
+        for (LODMeshInstance &lodMeshInstance : lodMeshInstances) {
+            if (lodMeshInstance.multiMeshInstance != nullptr) {
+                lodMeshInstance.multiMeshInstance->queue_free();
             }
         }
     }
 
-    _multiMeshIntances = TypedDictionary<int, Array>();
-    _collisionShapes = TypedDictionary<int, Dictionary>();
+    _meshInstances.clear();
+    _collisionShapes.clear();
     // The collision shapes themselves live under the StaticBody, which initialize() frees
     _actualNodesWithCollision.clear();
 }
@@ -158,156 +154,97 @@ void ObjectsOctreeMultiMesh::waitForObjectsThread() {
 }
 
 void ObjectsOctreeMultiMesh::initializeSortedLODs() {
-    if (_definition->get_lodList().size() > 0) {
-        TypedArray<Ref<ObjectOctreeLODDefinitionResource>> lodList = _definition->get_lodList().duplicate();
-        lodList.sort_custom(Callable(this, "sortLODs"));
+    _sortedLODs.clear();
+    for (int i = 0; i < _definition->get_lodList().size(); i++) {
+        Ref<ObjectOctreeLODDefinitionResource> lodDefinition = _definition->get_lodList()[i];
 
-        _sortedLODDefinitions = lodList;
-    } else {
-        _sortedLODDefinitions = TypedArray<Ref<ObjectOctreeLODDefinitionResource>>();
-        Ref<ObjectOctreeLODDefinitionResource> lodDefinition = memnew(ObjectOctreeLODDefinitionResource);
-        lodDefinition->set_maxDistance(_zonesSize);
-        lodDefinition->set_addCollision(true);
-        _sortedLODDefinitions.append(lodDefinition);
+        LODInfo lodInfo = LODInfo();
+        lodInfo.maxDistance = lodDefinition->get_maxDistance();
+        lodInfo.keepFraction = lodDefinition->get_keepFraction();
+        lodInfo.addCollision = lodDefinition->get_addCollision();
+        _sortedLODs.push_back(lodInfo);
     }
+
+    if (_sortedLODs.empty()) {
+        LODInfo lodInfo = LODInfo();
+        lodInfo.maxDistance = _zonesSize;
+        lodInfo.addCollision = true;
+        _sortedLODs.push_back(lodInfo);
+    }
+
+    std::stable_sort(_sortedLODs.begin(), _sortedLODs.end(), [](const LODInfo &lodA, const LODInfo &lodB) {
+        return lodA.maxDistance < lodB.maxDistance;
+    });
+}
+
+MultiMeshInstance3D *ObjectsOctreeMultiMesh::createMultiMeshInstance(Ref<Mesh> mesh, Ref<Material> materialOverride) {
+    Ref<MultiMesh> multiMesh = memnew(MultiMesh);
+    multiMesh->set_transform_format(MultiMesh::TransformFormat::TRANSFORM_3D);
+    multiMesh->set_mesh(mesh);
+
+    MultiMeshInstance3D *multiMeshInstance = memnew(MultiMeshInstance3D);
+    multiMeshInstance->set_multimesh(multiMesh);
+    multiMeshInstance->set_material_override(materialOverride);
+    multiMeshInstance->set_layer_mask(_definition->get_visualInstanceLayers());
+
+    add_child(multiMeshInstance);
+
+    return multiMeshInstance;
 }
 
 void ObjectsOctreeMultiMesh::initializeMeshesAndCollision() {
     if (_definition->get_lodMeshes().size() > 0) {
-        _multiMeshIntances = TypedDictionary<int, Array>();
+        _meshInstances.resize(_definition->get_lodMeshes().size());
+        _collisionShapes.resize(_definition->get_lodMeshes().size());
 
         for (int i = 0; i < _definition->get_lodMeshes().size(); i++) {
             Ref<ObjectOctreeLODMeshesDefinitionResource> lodMeshDefinition = _definition->get_lodMeshes()[i];
-            TypedArray<Dictionary> multiMeshInstances = TypedArray<Dictionary>();
             for (Ref<ObjectOctreeLODMeshDefinitionResource> lodMesh : lodMeshDefinition->get_meshes()) {
-                Ref<MultiMesh> multiMesh = memnew(MultiMesh);
-                multiMesh->set_transform_format(MultiMesh::TransformFormat::TRANSFORM_3D);
-                multiMesh->set_mesh(lodMesh->get_mesh());
-
-                MultiMeshInstance3D *multiMeshInstance = memnew(MultiMeshInstance3D);
-                multiMeshInstance->set_multimesh(multiMesh);
-                multiMeshInstance->set_material_override(lodMesh->get_materialOverride());
-                multiMeshInstance->set_layer_mask(_definition->get_visualInstanceLayers());
+                MultiMeshInstance3D *multiMeshInstance = createMultiMeshInstance(lodMesh->get_mesh(), lodMesh->get_materialOverride());
                 multiMeshInstance->set_cast_shadows_setting(lodMesh->get_castShadow());
 
-                add_child(multiMeshInstance);
-
-                Dictionary multiMeshInstanceInfo = Dictionary();
-                multiMeshInstanceInfo[MultiMeshInstanceInfo_LODMeshDefinitionKey] = lodMesh;
-                multiMeshInstanceInfo[MultiMeshInstanceInfo_MultiMeshInstanceKey] = multiMeshInstance;
-                multiMeshInstances.append(multiMeshInstanceInfo);
+                LODMeshInstance lodMeshInstance = LODMeshInstance();
+                lodMeshInstance.scale = lodMesh->get_scale();
+                lodMeshInstance.multiMeshInstance = multiMeshInstance;
+                _meshInstances[i].push_back(lodMeshInstance);
             }
 
-            _multiMeshIntances[i] = multiMeshInstances;
-
             if (!lodMeshDefinition->get_collisionShape().is_null()) {
-                if (_collisionShapes.size() == 0) {
-                    _collisionShapes = TypedDictionary<int, Dictionary>();
-                }
-
-                Dictionary collisionShapeInfoInfo = Dictionary();
-                collisionShapeInfoInfo[CollisionShapeInfoInfo_ShapeKey] = lodMeshDefinition->get_collisionShape();
-                collisionShapeInfoInfo[CollisionShapeInfoInfo_OffsetKey] = lodMeshDefinition->get_collisionOffset();
-
-                _collisionShapes[i] = collisionShapeInfoInfo;
+                _collisionShapes[i].shape = lodMeshDefinition->get_collisionShape();
+                _collisionShapes[i].offset = lodMeshDefinition->get_collisionOffset();
             }
         }
     } else if (_definition->get_objectScenes().size() > 0) {
+        _meshInstances.resize(_definition->get_objectScenes().size());
+        _collisionShapes.resize(_definition->get_objectScenes().size());
+
+        // Without lod definitions there is a single level
+        int lodCount = _definition->get_lodList().size() == 0 ? 1 : _definition->get_lodList().size();
+
         for (int i = 0; i < _definition->get_objectScenes().size(); i++) {
             Ref<PackedScene> packedScene = _definition->get_objectScenes()[i];
             Node3D *scene = Object::cast_to<Node3D>(packedScene->instantiate());
 
             CollisionShape3D *collisionShape = getCollisionForSceneNode(scene);
             if (collisionShape != nullptr) {
-                if (_collisionShapes.size() == 0) {
-                    _collisionShapes = TypedDictionary<int, Dictionary>();
-                }
-
-                Dictionary collisionShapeInfoInfo = Dictionary();
-                collisionShapeInfoInfo[CollisionShapeInfoInfo_ShapeKey] = collisionShape->get_shape();
-                collisionShapeInfoInfo[CollisionShapeInfoInfo_OffsetKey] = collisionShape->get_position();
-
-                _collisionShapes[i] = collisionShapeInfoInfo;
+                _collisionShapes[i].shape = collisionShape->get_shape();
+                _collisionShapes[i].offset = collisionShape->get_position();
             }
 
+            // Every lod level shows the scene's own mesh
             MeshInstance3D *meshInstance = getMeshForSceneNode(scene);
             if (meshInstance != nullptr) {
-                if (_definition->get_lodList().size() == 0) {
-                    Ref<MultiMesh> multiMesh = memnew(MultiMesh);
-                    multiMesh->set_transform_format(MultiMesh::TransformFormat::TRANSFORM_3D);
-                    multiMesh->set_mesh(meshInstance->get_mesh());
-
-                    MultiMeshInstance3D *multiMeshInstance = memnew(MultiMeshInstance3D);
-                    multiMeshInstance->set_multimesh(multiMesh);
-                    multiMeshInstance->set_material_override(meshInstance->get_material_override());
-                    multiMeshInstance->set_layer_mask(_definition->get_visualInstanceLayers());
-
-                    add_child(multiMeshInstance);
-
-                    if (_multiMeshIntances.size() == 0) {
-                        _multiMeshIntances = TypedDictionary<int, Array>();
-                    }
-
-                    // Create a "fake" ObjectOctreeLODMeshDefinitionResource with the mesh values
-                    Ref<ObjectOctreeLODMeshDefinitionResource> objectOctreeLodMeshDefinition = memnew(ObjectOctreeLODMeshDefinitionResource);
-                    objectOctreeLodMeshDefinition->set_mesh(meshInstance->get_mesh());
-                    objectOctreeLodMeshDefinition->set_materialOverride(meshInstance->get_material_override());
-                    objectOctreeLodMeshDefinition->set_scale(meshInstance->get_scale());
-
-                    Dictionary multiMeshInstanceInfo = Dictionary();
-                    multiMeshInstanceInfo[MultiMeshInstanceInfo_LODMeshDefinitionKey] = objectOctreeLodMeshDefinition;
-                    multiMeshInstanceInfo[MultiMeshInstanceInfo_MultiMeshInstanceKey] = multiMeshInstance;
-
-                    Array multiMeshInstances = Array();
-                    multiMeshInstances.append(multiMeshInstanceInfo);
-
-                    _multiMeshIntances[i] = multiMeshInstances;
-                } else {
-                    if (_multiMeshIntances.size() == 0) {
-                        _multiMeshIntances = TypedDictionary<int, Array>();
-                    }
-
-                    Array lodMultiMeshInstances = Array();
-                    int minimumSurfaceVerticesCount = 0;
-                    for (int surfaceIndex = 0; surfaceIndex < meshInstance->get_mesh()->get_surface_count(); surfaceIndex++) {
-                        Array surfaceArrays = meshInstance->get_mesh()->surface_get_arrays(surfaceIndex);
-                        int surfaceVerticesCount = Array(surfaceArrays[Mesh::ArrayType::ARRAY_VERTEX]).size();
-
-                        if (minimumSurfaceVerticesCount == 0 || surfaceVerticesCount < minimumSurfaceVerticesCount) {
-                            minimumSurfaceVerticesCount = surfaceVerticesCount;
-                        }
-                    }
-
-                    for (int lodIndex = 0; lodIndex < _definition->get_lodList().size(); lodIndex++) {
-                        Ref<ObjectOctreeLODDefinitionResource> lodDefinition = _definition->get_lodList()[lodIndex];
-
-                        Ref<Mesh> resultLodMesh = meshInstance->get_mesh();
-
-                        Ref<MultiMesh> multiMesh = memnew(MultiMesh);
-                        multiMesh->set_transform_format(MultiMesh::TransformFormat::TRANSFORM_3D);
-                        multiMesh->set_mesh(resultLodMesh);
-
-                        MultiMeshInstance3D *lodMultiMeshInstance = memnew(MultiMeshInstance3D);
-                        lodMultiMeshInstance->set_multimesh(multiMesh);
-                        lodMultiMeshInstance->set_material_override(meshInstance->get_material_override());
-                        lodMultiMeshInstance->set_layer_mask(_definition->get_visualInstanceLayers());
-
-                        add_child(lodMultiMeshInstance);
-
-                        // Create a "fake" ObjectOctreeLODMeshDefinitionResource with the mesh values
-                        Ref<ObjectOctreeLODMeshDefinitionResource> objectOctreeLodMeshDefinition = memnew(ObjectOctreeLODMeshDefinitionResource);
-                        objectOctreeLodMeshDefinition->set_mesh(resultLodMesh);
-                        objectOctreeLodMeshDefinition->set_materialOverride(meshInstance->get_material_override());
-                        objectOctreeLodMeshDefinition->set_scale(meshInstance->get_scale());
-
-                        Dictionary lodMultiMeshInfo = Dictionary();
-                        lodMultiMeshInfo[MultiMeshInstanceInfo_LODMeshDefinitionKey] = objectOctreeLodMeshDefinition;
-                        lodMultiMeshInfo[MultiMeshInstanceInfo_MultiMeshInstanceKey] = lodMultiMeshInstance;
-                        lodMultiMeshInstances.append(lodMultiMeshInfo);
-                    }
-
-                    _multiMeshIntances[i] = lodMultiMeshInstances;
+                for (int lodIndex = 0; lodIndex < lodCount; lodIndex++) {
+                    LODMeshInstance lodMeshInstance = LODMeshInstance();
+                    lodMeshInstance.scale = meshInstance->get_scale();
+                    lodMeshInstance.multiMeshInstance = createMultiMeshInstance(meshInstance->get_mesh(), meshInstance->get_material_override());
+                    _meshInstances[i].push_back(lodMeshInstance);
                 }
+            }
+
+            // Only the mesh and shape resources are kept
+            if (scene != nullptr) {
+                memdelete(scene);
             }
         }
     } else {
@@ -351,10 +288,6 @@ void ObjectsOctreeMultiMesh::initializeOctree() {
     }
 }
 
-bool ObjectsOctreeMultiMesh::sortLODs(const Ref<ObjectOctreeLODDefinitionResource> &lodA, const Ref<ObjectOctreeLODDefinitionResource> &lodB) {
-    return lodA->get_maxDistance() < lodB->get_maxDistance();
-}
-
 void ObjectsOctreeMultiMesh::updateMeshes() {
     if (_loadInThread) {
         if (_objectsThread.is_valid()) {
@@ -373,143 +306,106 @@ void ObjectsOctreeMultiMesh::updateMeshes() {
     }
 }
 
-Ref<ObjectOctreeLODDefinitionResource> ObjectsOctreeMultiMesh::getLODDefinitionForDistance(float distance) {
-    for (Ref<ObjectOctreeLODDefinitionResource> lodDefinition : _sortedLODDefinitions) {
-        if (lodDefinition->get_maxDistance() >= distance) {
-            return lodDefinition;
+int ObjectsOctreeMultiMesh::getLODIndexForDistance(float distance) const {
+    for (int i = 0; i < (int) _sortedLODs.size(); i++) {
+        if (_sortedLODs[i].maxDistance >= distance) {
+            return i;
         }
     }
 
-    return nullptr;
+    return -1;
 }
 
 void ObjectsOctreeMultiMesh::updateMeshesAsync() {
     Ref<CancellationToken> cancellationToken = nullptr;
     if (!_cancellationTokenSource.is_null()) {
-        cancellationToken = _cancellationTokenSource->getToken();;
+        cancellationToken = _cancellationTokenSource->getToken();
     }
 
     if (!cancellationToken.is_null() && cancellationToken->isCancellationRequested()) return;
 
-    if (_sortedLODDefinitions.size() == 0 || _multiMeshIntances.size() == 0) {
+    if (_sortedLODs.empty() || _meshInstances.empty()) {
         return;
     }
 
-    TypedDictionary<int, Dictionary> multiMeshNodes = TypedDictionary<int, Dictionary>();
-    for (int i = 0; i < _multiMeshIntances.size(); i++) {
-        int multiMeshInstanceKey = _multiMeshIntances.keys()[i];
-        Array multiMeshInstanceInfos = _multiMeshIntances[i];
-
-        Dictionary lodMultiMeshNodesBuffer = Dictionary();
-        for (int y = 0; y < multiMeshInstanceInfos.size(); y++) {
-            lodMultiMeshNodesBuffer[y] = Array();
-        }
-        multiMeshNodes[multiMeshInstanceKey] = lodMultiMeshNodesBuffer;
+    // One transform buffer per mesh and lod level, 12 floats per object
+    std::vector<std::vector<std::vector<float>>> buffers = std::vector<std::vector<std::vector<float>>>(_meshInstances.size());
+    for (size_t meshIndex = 0; meshIndex < _meshInstances.size(); meshIndex++) {
+        buffers[meshIndex].resize(_meshInstances[meshIndex].size());
     }
 
     std::vector<Ref<RefCounted>> nodes = _octree->getNearby(_lastUpdatedPosition, _maxDistance);
-    std::vector<Ref<ObjectsOctreeNodeInfo>> toRemoveNodes = std::vector<Ref<ObjectsOctreeNodeInfo>>();
+    std::unordered_set<ObjectsOctreeNodeInfo*> nodesKeepingCollision = std::unordered_set<ObjectsOctreeNodeInfo*>();
     for (Ref<ObjectsOctreeNodeInfo> nodeInfo : nodes) {
         if (!cancellationToken.is_null() && cancellationToken->isCancellationRequested()) return;
 
-        float nodeDistance = nodeInfo->get_position().distance_to(_lastUpdatedPosition);
-        Ref<ObjectOctreeLODDefinitionResource> lodDefinition = getLODDefinitionForDistance(nodeDistance);
-        if (!lodDefinition.is_null()) {
-            if (!cancellationToken.is_null() && cancellationToken->isCancellationRequested()) return;
-            int lodDefinitionIndex = _sortedLODDefinitions.find(lodDefinition);
+        if (nodeInfo->get_hidden()) {
+            continue;
+        }
 
-            if (nodeInfo->get_hidden()) {
-                toRemoveNodes.push_back(nodeInfo);
-                continue;
+        int lodIndex = getLODIndexForDistance(nodeInfo->get_position().distance_to(_lastUpdatedPosition));
+        int meshIndex = nodeInfo->get_meshIndex();
+        // A missing lod index or lod mesh means nothing is shown at this distance
+        if (lodIndex < 0 || meshIndex >= (int) _meshInstances.size() || lodIndex >= (int) _meshInstances[meshIndex].size()) {
+            continue;
+        }
+
+        const LODInfo &lodInfo = _sortedLODs[lodIndex];
+        // A lod level can keep only a share of the objects; thinning by rank keeps the survivors evenly spread
+        if (nodeInfo->get_densityRank() >= lodInfo.keepFraction) {
+            continue;
+        }
+
+        Vector3 scale = _meshInstances[meshIndex][lodIndex].scale * nodeInfo->get_meshSizeFactor();
+        Basis basis = Basis(Quaternion::from_euler(nodeInfo->get_meshRotation())).scaled(scale);
+        Vector3 position = nodeInfo->get_position();
+        buffers[meshIndex][lodIndex].insert(buffers[meshIndex][lodIndex].end(), {
+            basis.rows[0].x, basis.rows[0].y, basis.rows[0].z, position.x,
+            basis.rows[1].x, basis.rows[1].y, basis.rows[1].z, position.y,
+            basis.rows[2].x, basis.rows[2].y, basis.rows[2].z, position.z
+        });
+
+        if (lodInfo.addCollision && !_collisionShapes[meshIndex].shape.is_null()) {
+            if (nodeInfo->get_collisionShape() == nullptr) {
+                CollisionShape3D *collisionShape = memnew(CollisionShape3D);
+                collisionShape->set_shape(_collisionShapes[meshIndex].shape);
+                collisionShape->set_position(position + _collisionShapes[meshIndex].offset);
+                collisionShape->set_rotation(nodeInfo->get_meshRotation());
+                collisionShape->set_scale(scale);
+                nodeInfo->set_collisionShape(collisionShape);
+                collisionShape->set_meta("TerraBrush_OctreeNodeInfo_Id", nodeInfo->get_id());
+                _staticBodyContainer->call_deferred("add_child", collisionShape);
             }
 
-            // It means that the mesh for the lod level has not been provided, we skip it
-            if (Array(_multiMeshIntances[nodeInfo->get_meshIndex()]).size() <= lodDefinitionIndex) {
-                toRemoveNodes.push_back(nodeInfo);
-                continue;
-            }
-
-            // A lod level can keep only a share of the objects; thinning by rank keeps the survivors evenly spread
-            if (nodeInfo->get_densityRank() >= lodDefinition->get_keepFraction()) {
-                toRemoveNodes.push_back(nodeInfo);
-                continue;
-            }
-
-            Dictionary multiMeshNodesForMeshIndex = multiMeshNodes[nodeInfo->get_meshIndex()];
-            if (!multiMeshNodesForMeshIndex.has(lodDefinitionIndex)) {
-                multiMeshNodesForMeshIndex[lodDefinitionIndex] = Array();
-            }
-            Array lodMultiMeshNodesBuffer = multiMeshNodesForMeshIndex[lodDefinitionIndex];
-
-            Dictionary multiMeshInstanceInfo = Array(_multiMeshIntances[nodeInfo->get_meshIndex()])[lodDefinitionIndex];
-            Ref<ObjectOctreeLODMeshDefinitionResource> lodMeshDefinition = multiMeshInstanceInfo[MultiMeshInstanceInfo_LODMeshDefinitionKey];
-
-            Basis basis = Basis(Quaternion::from_euler(nodeInfo->get_meshRotation()));
-            basis = basis.scaled(lodMeshDefinition->get_scale() * nodeInfo->get_meshSizeFactor());
-            lodMultiMeshNodesBuffer.append_array(Array::make(
-                basis.rows[0].x, basis.rows[0].y, basis.rows[0].z, nodeInfo->get_position().x,
-                basis.rows[1].x, basis.rows[1].y, basis.rows[1].z, nodeInfo->get_position().y,
-                basis.rows[2].x, basis.rows[2].y, basis.rows[2].z, nodeInfo->get_position().z
-            ));
-
-            if (lodDefinition->get_addCollision() && (_collisionShapes.has(nodeInfo->get_meshIndex()))) {
-                if (!cancellationToken.is_null() && cancellationToken->isCancellationRequested()) return;
-
-                Dictionary shapeInfo = _collisionShapes[nodeInfo->get_meshIndex()];
-
-                if (nodeInfo->get_collisionShape() == nullptr) {
-                    CollisionShape3D *collisionShape = memnew(CollisionShape3D);
-                    collisionShape->set_shape(shapeInfo[CollisionShapeInfoInfo_ShapeKey]);
-                    collisionShape->set_position(nodeInfo->get_position() + shapeInfo[CollisionShapeInfoInfo_OffsetKey]);
-                    collisionShape->set_rotation(nodeInfo->get_meshRotation());
-                    collisionShape->set_scale(lodMeshDefinition->get_scale() * nodeInfo->get_meshSizeFactor());
-                    nodeInfo->set_collisionShape(collisionShape);
-                    collisionShape->set_meta("TerraBrush_OctreeNodeInfo_Id", nodeInfo->get_id());
-                    _staticBodyContainer->call_deferred("add_child", collisionShape);
-                }
-
-                _actualNodesWithCollision.insert(nodeInfo);
-            }
-
-            if (!lodDefinition->get_addCollision()) {
-                toRemoveNodes.push_back(nodeInfo);
-            }
+            nodesKeepingCollision.insert(nodeInfo.ptr());
+            _actualNodesWithCollision.insert(nodeInfo);
         }
     }
 
-    TypedArray<Ref<ObjectsOctreeNodeInfo>> actualNodesToRemove = TypedArray<Ref<ObjectsOctreeNodeInfo>>();
-    for (Ref<ObjectsOctreeNodeInfo> actualNode : _actualNodesWithCollision) {
+    // Objects that left the collision range (or got hidden) drop their shape
+    for (auto actualNode = _actualNodesWithCollision.begin(); actualNode != _actualNodesWithCollision.end();) {
         if (!cancellationToken.is_null() && cancellationToken->isCancellationRequested()) return;
 
-        if (std::find(nodes.begin(), nodes.end(), actualNode) == nodes.end() || std::find(toRemoveNodes.begin(), toRemoveNodes.end(), actualNode) != toRemoveNodes.end()) {
-            if (!cancellationToken.is_null() && cancellationToken->isCancellationRequested()) return;
-
-            actualNode->get_collisionShape()->call_deferred("queue_free");
-            actualNode->set_collisionShape(nullptr);
-
-            actualNodesToRemove.append(actualNode);
+        if (nodesKeepingCollision.count(actualNode->ptr()) == 0) {
+            (*actualNode)->get_collisionShape()->call_deferred("queue_free");
+            (*actualNode)->set_collisionShape(nullptr);
+            actualNode = _actualNodesWithCollision.erase(actualNode);
+        } else {
+            actualNode++;
         }
     }
 
-    for (Ref<ObjectsOctreeNodeInfo> actualNodeToRemove : actualNodesToRemove) {
-        _actualNodesWithCollision.erase(actualNodeToRemove);
-    }
-    actualNodesToRemove.clear();
-
-    for (int meshIndex = 0; meshIndex < multiMeshNodes.size(); meshIndex++) {
-        int multiMeshNodeKey = multiMeshNodes.keys()[meshIndex];
-        Dictionary multiMeshNode = multiMeshNodes[multiMeshNodeKey];
-
-        for (int lodIndex = 0; lodIndex < multiMeshNode.size(); lodIndex++) {
-            int multiMeshNodeBufferKey = multiMeshNode.keys()[lodIndex];
-            Array multiMeshNodeBuffer = multiMeshNode[multiMeshNodeBufferKey];
-
-            Dictionary multiMeshInstanceInfo = Array(_multiMeshIntances[multiMeshNodeKey])[multiMeshNodeBufferKey];
-            MultiMeshInstance3D *multiMeshInstance = Object::cast_to<MultiMeshInstance3D>(multiMeshInstanceInfo[MultiMeshInstanceInfo_MultiMeshInstanceKey]);
-            if (multiMeshNodeBuffer.size() == 0) {
-                multiMeshInstance->get_multimesh()->call_deferred("set_instance_count", 0);
+    for (size_t meshIndex = 0; meshIndex < _meshInstances.size(); meshIndex++) {
+        for (size_t lodIndex = 0; lodIndex < _meshInstances[meshIndex].size(); lodIndex++) {
+            const std::vector<float> &buffer = buffers[meshIndex][lodIndex];
+            Ref<MultiMesh> multiMesh = _meshInstances[meshIndex][lodIndex].multiMeshInstance->get_multimesh();
+            if (buffer.empty()) {
+                multiMesh->call_deferred("set_instance_count", 0);
             } else {
-                call_deferred("assignMultiMesheInstances", multiMeshInstance->get_multimesh(), PackedFloat32Array(multiMeshNodeBuffer));
+                PackedFloat32Array instances = PackedFloat32Array();
+                instances.resize(buffer.size());
+                std::copy(buffer.begin(), buffer.end(), instances.ptrw());
+                call_deferred("assignMultiMesheInstances", multiMesh, instances);
             }
         }
     }
@@ -565,7 +461,7 @@ CollisionShape3D* ObjectsOctreeMultiMesh::getCollisionForSceneNode(Node *node) {
 void ObjectsOctreeMultiMesh::calculateObjectPresenceForPixel(Ref<ZoneResource> zone, Ref<Image> heightmapImage, Ref<Image> waterImage, int x, int y, Color pixelValue) {
     // The painted density (alpha) scales the layer's maximum, given in objects per 100 m² (a texel is 1 m²)
     float spawnChance = pixelValue.a * _definition->get_maxDensity() / 100.0f;
-    if (spawnChance > 0.0f) {
+    if (spawnChance > 0.0f && !_meshInstances.empty()) {
         // Random values are keyed on the global texel, so zones don't repeat each other's pattern
         int64_t globalX = (int64_t) zone->get_zonePosition().x * _zonesSize + x;
         int64_t globalY = (int64_t) zone->get_zonePosition().y * _zonesSize + y;
@@ -587,7 +483,7 @@ void ObjectsOctreeMultiMesh::calculateObjectPresenceForPixel(Ref<ZoneResource> z
             Color heightmapPixel = Utils::getPixelLinear(heightmapImage, heightImagePosition.x, heightImagePosition.y);
             // Check for hole
             if (heightmapPixel.g == 0.0) {
-                int meshCount = _multiMeshIntances.size();
+                int meshCount = (int) _meshInstances.size();
                 int randomItemIndex = MIN((int) (getRandomForPixel(globalX, globalY, RandomStream::Variant) * meshCount), meshCount - 1);
                 resultPosition -= Vector3(_zonesSize / 2, -getObjectHeight(heightmapImage, waterImage, heightImagePosition.x, heightImagePosition.y), _zonesSize / 2);
                 resultPosition += Vector3(zone->get_zonePosition().x * _zonesSize, 0, zone->get_zonePosition().y * _zonesSize);
