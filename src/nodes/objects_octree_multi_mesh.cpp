@@ -105,9 +105,7 @@ void ObjectsOctreeMultiMesh::_physics_process(double delta) {
 
         Vector3 currentPosition = to_local(camera->get_global_position());
         if (currentPosition.distance_to(_lastUpdatedPosition) > _definition->get_updateDistanceThreshold()) {
-            updateMeshes();
-
-            _lastUpdatedPosition = currentPosition;
+            updateMeshes(currentPosition);
         }
 
         _updateTime = 0;
@@ -163,7 +161,7 @@ void ObjectsOctreeMultiMesh::initialize() {
     _staticBodyContainer->set_name("StaticBody");
     add_child(_staticBodyContainer);
 
-    updateMeshes();
+    updateMeshes(_lastUpdatedPosition);
 
     _initialized = true;
 }
@@ -383,7 +381,8 @@ void ObjectsOctreeMultiMesh::initializeOctree() {
     queuePlacementsChanged();
 }
 
-void ObjectsOctreeMultiMesh::updateMeshes() {
+// Sorts LODs from sortPosition; it is stored only once the previous update has stopped reading it
+void ObjectsOctreeMultiMesh::updateMeshes(Vector3 sortPosition) {
     if (_loadInThread) {
         if (_objectsThread.is_valid()) {
             if (_cancellationTokenSource.is_valid()) {
@@ -392,11 +391,14 @@ void ObjectsOctreeMultiMesh::updateMeshes() {
             _objectsThread->wait_to_finish();
         }
 
+        _lastUpdatedPosition = sortPosition;
+
         _cancellationTokenSource = memnew(CancellationSource);
 
         _objectsThread.instantiate();
         _objectsThread->start(Callable(this, "updateMeshesAsync"));
     } else {
+        _lastUpdatedPosition = sortPosition;
         updateMeshesAsync();
     }
 }
@@ -750,7 +752,7 @@ void ObjectsOctreeMultiMesh::hideObject(int64_t objectId) {
         Ref<ObjectsOctreeNodeInfo> objectInfo = (Ref<ObjectsOctreeNodeInfo>)object;
         if (!objectInfo.is_null()) {
             objectInfo->set_hidden(true);
-            updateMeshes();
+            updateMeshes(_lastUpdatedPosition);
         }
     }
 }
@@ -761,7 +763,7 @@ void ObjectsOctreeMultiMesh::showObject(int64_t objectId) {
         Ref<ObjectsOctreeNodeInfo> objectInfo = (Ref<ObjectsOctreeNodeInfo>)object;
         if (!objectInfo.is_null()) {
             objectInfo->set_hidden(false);
-            updateMeshes();
+            updateMeshes(_lastUpdatedPosition);
         }
     }
 }

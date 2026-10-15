@@ -154,7 +154,7 @@ private:
     void addMeshesFromLODMeshes(const TypedArray<Ref<ObjectOctreeLODMeshesDefinitionResource>> &lodMeshes);
     void addMeshesFromScenes(const TypedArray<Ref<PackedScene>> &objectScenes);
     int getMeshIndexForPixel(int64_t globalX, int64_t globalY, float setMix) const;
-    void updateMeshes();
+    void updateMeshes(Vector3 sortPosition);
     void updateMeshesAsync();
     void assignMultiMesheInstances(const Ref<MultiMesh> &multiMesh, const PackedFloat32Array instances);
     MeshInstance3D* getMeshForSceneNode(Node *node);
