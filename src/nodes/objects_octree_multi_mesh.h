@@ -37,6 +37,7 @@ private:
     CollisionShape3D* _collisionShape = nullptr;
     int _previousLodIndex = 0;
     bool _hidden = false;
+    float _densityRank = 0; // Blue noise threshold over spawn chance, in [0, 1); low ranks survive lod thinning first
 
 protected:
     static void _bind_methods();
@@ -71,6 +72,9 @@ public:
 
     bool get_hidden() const;
     void set_hidden(const bool value);
+
+    float get_densityRank() const;
+    void set_densityRank(const float value);
 };
 
 class ObjectsOctreeMultiMesh : public ObjectsBase {
@@ -88,6 +92,8 @@ private:
         RotationX = 4,
         RotationY = 5,
         RotationZ = 6,
+        BlueNoiseOffsetX = 7,
+        BlueNoiseOffsetY = 8,
     };
 
     // Sadly, we gotta use dictionary key here instead of complexe objects (that makes it really more simple instead of creating a complexe type to hold two properties internally)
@@ -140,6 +146,7 @@ private:
     void calculateObjectPresenceForPixel(Ref<ZoneResource> zone, Ref<Image> heightmapImage, Ref<Image> waterImage, int x, int y, Color pixelValue);
     uint64_t getTexelKey(Vector2i zonePosition, int x, int y) const;
     float getRandomForPixel(int64_t globalX, int64_t globalY, RandomStream stream) const;
+    float getBlueNoiseThreshold(int64_t globalX, int64_t globalY) const;
     bool isImagePositionInRange(float x, float y);
     float getObjectHeight(Ref<Image> heightmapImage, Ref<Image> waterImage, float imageX, float imageY);
 

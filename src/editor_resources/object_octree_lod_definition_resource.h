@@ -11,7 +11,7 @@ class ObjectOctreeLODDefinitionResource : public Resource {
 private:
     float _maxDistance = 0;
     bool _addCollision = false;
-    int _objectFrequency = 0;
+    float _keepFraction = 1;
 
 protected:
     static void _bind_methods();
@@ -26,7 +26,7 @@ public:
     bool get_addCollision() const;
     void set_addCollision(const bool value);
 
-    int get_objectFrequency() const;
-    void set_objectFrequency(const int value);
+    float get_keepFraction() const;
+    void set_keepFraction(const float value);
 };
 #endif

@@ -1,6 +1,7 @@
 #include "objects_octree_multi_mesh.h"
 #include "../misc/zone_utils.h"
 #include "../misc/utils.h"
+#include "../misc/blue_noise.h"
 
 #include <godot_cpp/classes/resource_loader.hpp>
 #include <godot_cpp/classes/engine.hpp>
@@ -428,9 +429,8 @@ void ObjectsOctreeMultiMesh::updateMeshesAsync() {
                 continue;
             }
 
-            // We can have different frequency per lod level so check if we need to skip a node
-            int objectFrequency = lodDefinition->get_objectFrequency() < 1 ? _definition->get_objectFrequency() < 1 ? _defaultObjectFrequency : _definition->get_objectFrequency() : lodDefinition->get_objectFrequency();
-            if (nodeInfo->get_imagePosition().x % objectFrequency != 0 ||nodeInfo->get_imagePosition().y % objectFrequency != 0) {
+            // A lod level can keep only a share of the objects; thinning by rank keeps the survivors evenly spread
+            if (nodeInfo->get_densityRank() >= lodDefinition->get_keepFraction()) {
                 toRemoveNodes.push_back(nodeInfo);
                 continue;
             }
@@ -563,15 +563,17 @@ CollisionShape3D* ObjectsOctreeMultiMesh::getCollisionForSceneNode(Node *node) {
 }
 
 void ObjectsOctreeMultiMesh::calculateObjectPresenceForPixel(Ref<ZoneResource> zone, Ref<Image> heightmapImage, Ref<Image> waterImage, int x, int y, Color pixelValue) {
-    if (pixelValue.a > 0.0f) {
-        int objectFrequency = _definition->get_objectFrequency() < 1 ? _defaultObjectFrequency : _definition->get_objectFrequency();
-        if (x % objectFrequency != 0 || y % objectFrequency != 0) {
-            return;
-        }
-
+    // The painted density (alpha) scales the layer's maximum, given in objects per 100 m² (a texel is 1 m²)
+    float spawnChance = pixelValue.a * _definition->get_maxDensity() / 100.0f;
+    if (spawnChance > 0.0f) {
         // Random values are keyed on the global texel, so zones don't repeat each other's pattern
         int64_t globalX = (int64_t) zone->get_zonePosition().x * _zonesSize + x;
         int64_t globalY = (int64_t) zone->get_zonePosition().y * _zonesSize + y;
+
+        float threshold = getBlueNoiseThreshold(globalX, globalY);
+        if (threshold >= spawnChance) {
+            return;
+        }
 
         // The jitter stays inside the texel, so painted edges stay where they were painted
         Vector3 resultPosition = Vector3(
@@ -621,12 +623,20 @@ void ObjectsOctreeMultiMesh::calculateObjectPresenceForPixel(Ref<ZoneResource> z
                 octreeNodeInfo->set_meshIndex(randomItemIndex);
                 octreeNodeInfo->set_meshRotation(resultRotation);
                 octreeNodeInfo->set_meshSizeFactor(resultSizeFactor);
+                octreeNodeInfo->set_densityRank(threshold / spawnChance);
 
                 _octree->add(octreeNodeInfo, octreeNodeInfo->get_position(), octreeNodeInfo->get_id());
                 _nodesByTexel[getTexelKey(zone->get_zonePosition(), x, y)] = octreeNodeInfo;
             }
         }
     }
+}
+
+float ObjectsOctreeMultiMesh::getBlueNoiseThreshold(int64_t globalX, int64_t globalY) const {
+    // Each layer reads the shared tile at its own offset, so layers don't pick the same spots
+    int64_t offsetX = (int64_t) (getRandomForPixel(0, 0, RandomStream::BlueNoiseOffsetX) * BlueNoise::Size);
+    int64_t offsetY = (int64_t) (getRandomForPixel(0, 0, RandomStream::BlueNoiseOffsetY) * BlueNoise::Size);
+    return BlueNoise::getThreshold(globalX + offsetX, globalY + offsetY);
 }
 
 float ObjectsOctreeMultiMesh::getRandomForPixel(int64_t globalX, int64_t globalY, RandomStream stream) const {
@@ -787,4 +797,11 @@ bool ObjectsOctreeNodeInfo::get_hidden() const {
 }
 void ObjectsOctreeNodeInfo::set_hidden(const bool value) {
     _hidden = value;
+}
+
+float ObjectsOctreeNodeInfo::get_densityRank() const {
+    return _densityRank;
+}
+void ObjectsOctreeNodeInfo::set_densityRank(const float value) {
+    _densityRank = value;
 }

@@ -70,6 +70,11 @@ void ObjectDefinitionResource::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_placementSeed"), &ObjectDefinitionResource::get_placementSeed);
     ClassDB::bind_method(D_METHOD("set_placementSeed", "value"), &ObjectDefinitionResource::set_placementSeed);
     ADD_PROPERTY(PropertyInfo(Variant::INT, "placementSeed"), "set_placementSeed", "get_placementSeed");
+
+    // Objects per 100 m² where the painted density is full. A texel holds at most one object, so 100 is the ceiling.
+    ClassDB::bind_method(D_METHOD("get_maxDensity"), &ObjectDefinitionResource::get_maxDensity);
+    ClassDB::bind_method(D_METHOD("set_maxDensity", "value"), &ObjectDefinitionResource::set_maxDensity);
+    ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "maxDensity", PROPERTY_HINT_RANGE, "0,100,0.1"), "set_maxDensity", "get_maxDensity");
 }
 
 ObjectDefinitionResource::ObjectDefinitionResource() {
@@ -81,7 +86,8 @@ ObjectDefinitionResource::ObjectDefinitionResource() {
     _randomSizeFactorMax = 1.2;
     _updateDistanceThreshold = 1;
     _updateTimeFrequency = 0.1;
-    _visualInstanceLayers = 1;  
+    _visualInstanceLayers = 1;
+    _maxDensity = 4;
     _randomRotation = false;
     _randomRotationMin = Vector3(0, 0, 0); 
     _randomRotationMax = Vector3(0, 360.0, 0);
@@ -95,12 +101,14 @@ ObjectDefinitionResource::~ObjectDefinitionResource() {}
 
 void ObjectDefinitionResource::_validate_property(PropertyInfo &property) const {
     static const TypedArray<StringName> PackedScenesProperties = {
+        "objectFrequency",
         "randomRange",
         "noiseTexture",
     };
 
     static const TypedArray<StringName> OctreeMultiMeshesProperties = {
         "placementSeed",
+        "maxDensity",
         "lodList",
         "lodMeshes",
         "updateDistanceThreshold",
@@ -252,4 +260,11 @@ int ObjectDefinitionResource::get_placementSeed() const {
 }
 void ObjectDefinitionResource::set_placementSeed(const int value) {
     _placementSeed = value;
+}
+
+float ObjectDefinitionResource::get_maxDensity() const {
+    return _maxDensity;
+}
+void ObjectDefinitionResource::set_maxDensity(const float value) {
+    _maxDensity = value;
 }

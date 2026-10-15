@@ -11,14 +11,14 @@ void ObjectOctreeLODDefinitionResource::_bind_methods() {
     ClassDB::bind_method(D_METHOD("set_addCollision", "value"), &ObjectOctreeLODDefinitionResource::set_addCollision);
     ADD_PROPERTY(PropertyInfo(Variant::BOOL, "addCollision"), "set_addCollision", "get_addCollision");
 
-    ClassDB::bind_method(D_METHOD("get_objectFrequency"), &ObjectOctreeLODDefinitionResource::get_objectFrequency);
-    ClassDB::bind_method(D_METHOD("set_objectFrequency", "value"), &ObjectOctreeLODDefinitionResource::set_objectFrequency);
-    ADD_PROPERTY(PropertyInfo(Variant::INT, "objectFrequency"), "set_objectFrequency", "get_objectFrequency");
+    ClassDB::bind_method(D_METHOD("get_keepFraction"), &ObjectOctreeLODDefinitionResource::get_keepFraction);
+    ClassDB::bind_method(D_METHOD("set_keepFraction", "value"), &ObjectOctreeLODDefinitionResource::set_keepFraction);
+    ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "keepFraction", PROPERTY_HINT_RANGE, "0,1,0.01"), "set_keepFraction", "get_keepFraction");
 }
 
 ObjectOctreeLODDefinitionResource::ObjectOctreeLODDefinitionResource() {
     _maxDistance = 0;
-    _objectFrequency = -1;
+    _keepFraction = 1;
     _addCollision = false;
 }
 
@@ -38,10 +38,10 @@ void ObjectOctreeLODDefinitionResource::set_addCollision(const bool value) {
     _addCollision = value;
 }
 
-int ObjectOctreeLODDefinitionResource::get_objectFrequency() const {
-    return _objectFrequency;
+float ObjectOctreeLODDefinitionResource::get_keepFraction() const {
+    return _keepFraction;
 }
-void ObjectOctreeLODDefinitionResource::set_objectFrequency(const int value) {
-    _objectFrequency = value;
+void ObjectOctreeLODDefinitionResource::set_keepFraction(const float value) {
+    _keepFraction = value;
 }
 

@@ -32,6 +32,7 @@ private:
     float _updateTimeFrequency = 0;
     int _visualInstanceLayers = 0;
     int _placementSeed = 0;
+    float _maxDensity = 0;
 
 protected:
     static void _bind_methods();
@@ -91,5 +92,8 @@ public:
 
     int get_placementSeed() const;
     void set_placementSeed(const int value);
+
+    float get_maxDensity() const;
+    void set_maxDensity(const float value);
 };
 #endif
