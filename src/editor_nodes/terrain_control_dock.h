@@ -4,13 +4,19 @@
 #include "../terra_brush.h"
 #include "../misc/enums.h"
 #include "angle_range_selector.h"
+#include "tool_preview.h"
+#include "responsive_grid.h"
+#include "../misc/tool_catalog.h"
 
 #include <godot_cpp/classes/control.hpp>
 #include <godot_cpp/classes/flow_container.hpp>
+#include <godot_cpp/classes/v_box_container.hpp>
 #include <godot_cpp/classes/slider.hpp>
 #include <godot_cpp/classes/color_picker_button.hpp>
 #include <godot_cpp/classes/editor_resource_preview.hpp>
 #include <godot_cpp/classes/input_event.hpp>
+
+#include <vector>
 
 using namespace godot;
 
@@ -27,11 +33,13 @@ private:
     Color _selectedColor = Color(0, 0, 0, 1.0);
 
     FlowContainer *_brushesContainer = nullptr;
-    FlowContainer *_toolTypesContainer = nullptr;
+    std::vector<ToolPreview *> _toolPreviews = std::vector<ToolPreview *>();
     FlowContainer *_texturesContainer = nullptr;
     FlowContainer *_foliagesContainer = nullptr;
     FlowContainer *_objectsContainer = nullptr;
     FlowContainer *_metaInfoLayersContainer = nullptr;
+    ResponsiveGrid *_toolOptionsContainer = nullptr;
+    const ToolCatalogEntry *_toolOptionsEntry = nullptr;
     Slider *_brushSizeSlider = nullptr;
     Slider *_brushStrengthSlider = nullptr;
     AngleRangeSelector *_slopeValueAngleRangeSelector = nullptr;
@@ -51,6 +59,7 @@ private:
     void onBrushStrengthValueChange(const float value);
     void onSlopeAngleValueChange(const Vector2 value);
     void onSelectedBrushIndexChange(const int index);
+    void onToolPreviewPressed(const TerrainToolType entryTool);
     void onSelectedToolTypeChange(const TerrainToolType toolType);
     void onSelectedTextureIndexChange(const int index);
     void onSelectedFoliageIndexChange(const int index);
@@ -59,6 +68,8 @@ private:
     void onSelectedColorChange(const Color value);
     void updateSelectedBrush();
     void updateSelectedTerrainTool();
+    void updateToolOptions();
+    void buildToolOptions(const ToolCatalogEntry &entry);
     void upateSelectedTextureSet();
     void updateSelectedFoliage();
     void updateSelectedObject();

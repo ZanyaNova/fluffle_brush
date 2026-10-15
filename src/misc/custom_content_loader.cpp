@@ -50,6 +50,7 @@ void CustomContentLoader::addBrushesPreviewToParent(Node *parentNode, Callable o
                 DockPreviewButton *dockPreviewButton = memnew(DockPreviewButton);
                 dockPreviewButton->set_iconType(useCircleIcon ? DockPreviewButton::IconType::Circle : DockPreviewButton::IconType::Square);
                 dockPreviewButton->set_margin(5);
+                dockPreviewButton->set_blackBackground(true);
                 parentNode->add_child(dockPreviewButton);
 
                 dockPreviewButton->set_buttonImage(brushImage); // We keep the original image in the ButtonImage so we can use it later.

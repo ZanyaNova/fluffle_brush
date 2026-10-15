@@ -31,10 +31,11 @@ void BrushDecal::_ready() {
         sphereMeshInstance->set_mesh(_sphereMesh);
 
         Ref<ShaderMaterial> sphereMaterial = memnew(ShaderMaterial);
+        _sphereMaterial = sphereMaterial;
         sphereMaterial->set_shader(ResourceLoader::get_singleton()->load("res://addons/terrabrush/Resources/Shaders/decal_sphere_shader.gdshader"));
         sphereMeshInstance->set_material_override(sphereMaterial);
 
-        sphereMaterial->set_shader_parameter(StringNames::Color(), ProjectSettings::get_singleton()->get_setting(SettingContants::DecalColor(), SettingContants::DecalColorDefaultValue()));
+        sphereMaterial->set_shader_parameter(StringNames::Color(), getDecalColor());
         sphereMaterial->set_shader_parameter(StringNames::Compatibility(), RenderingServer::get_singleton()->get_current_rendering_method() == "gl_compatibility");
     }
 }
@@ -60,5 +61,26 @@ void BrushDecal::setBrushImage(const Ref<Image> image) {
     }
 
     _decal->set_texture(Decal::DecalTexture::TEXTURE_ALBEDO, ImageTexture::create_from_image(imageCopy));
-    _decal->set_modulate(ProjectSettings::get_singleton()->get_setting(SettingContants::DecalColor(), SettingContants::DecalColorDefaultValue()));
+    _decal->set_modulate(getDecalColor());
+}
+
+Color BrushDecal::getDecalColor() const {
+    Color color = ProjectSettings::get_singleton()->get_setting(SettingContants::DecalColor(), SettingContants::DecalColorDefaultValue());
+    if (_hasTint) {
+        color = Color(_tint.r, _tint.g, _tint.b, color.a);
+    }
+    return color;
+}
+
+void BrushDecal::setTint(const Color value) {
+    _tint = value;
+    _hasTint = true;
+
+    if (_decal != nullptr) {
+        _decal->set_modulate(getDecalColor());
+    }
+
+    if (!_sphereMaterial.is_null()) {
+        _sphereMaterial->set_shader_parameter(StringNames::Color(), getDecalColor());
+    }
 }

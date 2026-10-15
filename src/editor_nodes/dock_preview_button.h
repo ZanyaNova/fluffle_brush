@@ -5,6 +5,7 @@
 #include <godot_cpp/classes/margin_container.hpp>
 #include <godot_cpp/classes/texture_rect.hpp>
 #include <godot_cpp/classes/label.hpp>
+#include <godot_cpp/classes/style_box_flat.hpp>
 
 using namespace godot;
 
@@ -29,6 +30,12 @@ private:
     Ref<Texture2D> _textureCircle = nullptr;
     Ref<Texture2D> _textureCircleWithSign = nullptr;
 
+    Ref<StyleBoxFlat> _flatStyle = nullptr;
+    bool _blackBackground = false;
+    bool _dimWhenInactive = false;
+    Ref<StyleBoxFlat> _outlineStyle = nullptr;
+    Color _iconTint = Color(1, 1, 1, 1);
+
     Ref<Texture2D> _buttonImage = nullptr;
     IconType _iconType = IconType::Square;
     int _margin = 0;
@@ -37,6 +44,8 @@ private:
 
     void calculateTextures();
     void setTextureColor(DrawMode drawMode);
+    void drawBackground(DrawMode drawMode);
+    Ref<StyleBox> getBackgroundStyle(DrawMode drawMode);
     void onPreviewThumbnailReady(const String path, const Ref<Texture2D> &preview,  const Ref<Texture2D> &thumbnailPreview, const String resourceName);
 
 protected:
@@ -56,6 +65,15 @@ public:
     void set_margin(const int value);
     void set_text(const String value);
     void set_onSelect(const Callable value);
+    // Brush previews: black rounded background (they are masks and need the contrast) instead of the editor theme look
+    void set_blackBackground(const bool value);
+    // Draws the button at reduced opacity unless it is pressed (or hovered)
+    void set_dimWhenInactive(const bool value);
+    // Modulate applied to the image drawn over the background
+    void set_iconTint(const Color value);
+
+    // Colors/styles from the editor theme, fallback when running outside of the editor
+    static Color getEditorColor(const StringName &name, const StringName &themeType, const Color &fallback);
 
     void onItemSelect();
     void setTextureImage(const Ref<Texture2D> &toolImage);

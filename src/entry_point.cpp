@@ -6,6 +6,7 @@
 
 #include "editor_nodes/angle_range_selector.h"
 #include "editor_nodes/brush_decal.h"
+#include "editor_nodes/responsive_grid.h"
 #include "editor_nodes/brush_numeric_selector.h"
 #include "editor_nodes/custom_content_pie_menu.h"
 #include "editor_nodes/dock_preview_button.h"
@@ -110,6 +111,7 @@ void initialize_terrabrush_module(ModuleInitializationLevel level) {
         GDREGISTER_INTERNAL_CLASS(Water);
         GDREGISTER_INTERNAL_CLASS(DockPreviewButton);
         GDREGISTER_INTERNAL_CLASS(ToolPreview);
+        GDREGISTER_INTERNAL_CLASS(ResponsiveGrid);
         GDREGISTER_INTERNAL_CLASS(ImportDialog);
         GDREGISTER_INTERNAL_CLASS(ImportImageRow);
         GDREGISTER_INTERNAL_CLASS(ToolInfo);

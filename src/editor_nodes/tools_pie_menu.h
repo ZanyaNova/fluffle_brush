@@ -16,8 +16,9 @@ private:
     PieMenu *_pieMenu = nullptr;
 
     Callable _onToolSelected = Callable();
+    TerrainToolType _selectedTool = TerrainToolType::TERRAINTOOLTYPE_NONE;
 
-    void onToolSelected(const TerrainToolType toolType);
+    void onToolSelected(const TerrainToolType entryTool);
 
 protected:
     static void _bind_methods();
@@ -29,5 +30,6 @@ public:
     void _ready() override;
 
     void set_onToolSelected(const Callable value);
+    void set_selectedTool(const TerrainToolType value);
 };
 #endif

@@ -21,6 +21,7 @@
 #include "misc/custom_content_loader.h"
 #include "misc/dialog_utils.h"
 #include "misc/keybind_manager.h"
+#include "misc/tool_catalog.h"
 #include "misc/setting_contants.h"
 
 #include <godot_cpp/classes/viewport.hpp>
@@ -254,11 +255,13 @@ bool TerraBrushEditor::onGuiInput(Camera3D *camera, const Ref<InputEvent> &event
             Ref<InputEventKey> inputEvent = Object::cast_to<InputEventKey>(event.ptr());
 
             if (inputEvent->get_keycode() == Key::KEY_SHIFT && !inputEvent->is_echo()) {
-                if (inputEvent->is_pressed()) {
-                    setShiftPressed(true);
-                } else {
-                    setShiftPressed(false);
-                }
+                setShiftPressed(inputEvent->is_pressed());
+            }
+
+            if (inputEvent->get_keycode() == Key::KEY_CTRL && !inputEvent->is_echo()) {
+                setCtrlPressed(inputEvent->is_pressed());
+            } else if (!inputEvent->is_echo() && inputEvent->is_ctrl_pressed() != _ctrlPressed) {
+                setCtrlPressed(inputEvent->is_ctrl_pressed()); // Ctrl was released while the editor did not have the focus
             }
 
             if (!inputEvent->is_pressed() || inputEvent->is_echo()) return false;
@@ -416,6 +419,7 @@ void TerraBrushEditor::showToolPieMenu(Viewport *viewport, StringName actionName
     if (previewActionName != actionName && viewport != nullptr) {
         ToolsPieMenu *pieMenu = memnew(ToolsPieMenu);
         pieMenu->set_onToolSelected(Callable(this, "onToolSelected"));
+        pieMenu->set_selectedTool(get_selectedToolType());
 
         _overlaySelector = pieMenu;
 
@@ -656,6 +660,8 @@ void TerraBrushEditor::onColorSelected(const Color value) {
 }
 
 void TerraBrushEditor::updateCurrentTool() {
+    updateBrushTint();
+
     if (!_enabled || _terraBrushNode == nullptr || _containerNode == nullptr) {
         return;
     }
@@ -777,6 +783,13 @@ void TerraBrushEditor::updateAutoAddZonesSetting() {
     emit_signal("autoAddZoneChanged", _autoAddZones);
 }
 
+// The brush cursor follows the effective tool (so Ctrl/Shift change it live)
+void TerraBrushEditor::updateBrushTint() {
+    if (_brushDecal != nullptr) {
+        _brushDecal->setTint(ToolCatalog::getToolColor(get_selectedToolType()));
+    }
+}
+
 void TerraBrushEditor::updateBrushImage() {
     if (!_originalBrushImage.is_null()) {
         _brushImage = Ref<Image>(memnew(Image));
@@ -790,42 +803,23 @@ void TerraBrushEditor::updateBrushImage() {
 }
 
 void TerraBrushEditor::setShiftPressed(bool pressed) {
-    if (pressed) {
-        if (_currentToolType == TerrainToolType::TERRAINTOOLTYPE_TERRAINADD || _currentToolType == TerrainToolType::TERRAINTOOLTYPE_TERRAINREMOVE || _currentToolType == TerrainToolType::TERRAINTOOLTYPE_TERRAINFLATTEN) {
-            _temporaryTool = TerrainToolType::TERRAINTOOLTYPE_TERRAINSMOOTH;
-        }
-        else if (_currentToolType == TerrainToolType::TERRAINTOOLTYPE_FOLIAGEADD) {
-            _temporaryTool = TerrainToolType::TERRAINTOOLTYPE_FOLIAGEREMOVE;
-        }
-        else if (_currentToolType == TerrainToolType::TERRAINTOOLTYPE_OBJECTADD) {
-            _temporaryTool = TerrainToolType::TERRAINTOOLTYPE_OBJECTREMOVE;
-        }
-        else if (_currentToolType == TerrainToolType::TERRAINTOOLTYPE_WATERADD) {
-            _temporaryTool = TerrainToolType::TERRAINTOOLTYPE_WATERREMOVE;
-        }
-        else if (_currentToolType == TerrainToolType::TERRAINTOOLTYPE_WATERFLOWADD) {
-            _temporaryTool = TerrainToolType::TERRAINTOOLTYPE_WATERFLOWREMOVE;
-        }
-        else if (_currentToolType == TerrainToolType::TERRAINTOOLTYPE_SNOWADD) {
-            _temporaryTool = TerrainToolType::TERRAINTOOLTYPE_SNOWREMOVE;
-        }
-        else if (_currentToolType == TerrainToolType::TERRAINTOOLTYPE_HOLEADD) {
-            _temporaryTool = TerrainToolType::TERRAINTOOLTYPE_HOLEREMOVE;
-        }
-        else if (_currentToolType == TerrainToolType::TERRAINTOOLTYPE_LOCKADD) {
-            _temporaryTool = TerrainToolType::TERRAINTOOLTYPE_LOCKREMOVE;
-        }
-        else if (_currentToolType == TerrainToolType::TERRAINTOOLTYPE_METAINFOADD) {
-            _temporaryTool = TerrainToolType::TERRAINTOOLTYPE_METAINFOREMOVE;
-        }
-        else if (_currentToolType == TerrainToolType::TERRAINTOOLTYPE_COLORADD) {
-            _temporaryTool = TerrainToolType::TERRAINTOOLTYPE_COLORREMOVE;
-        }
-        else {
-            _temporaryTool = TerrainToolType::TERRAINTOOLTYPE_NONE;
-        }
-    } else {
-        _temporaryTool = TerrainToolType::TERRAINTOOLTYPE_NONE;
+    _shiftPressed = pressed;
+    updateTemporaryTool();
+}
+
+void TerraBrushEditor::setCtrlPressed(bool pressed) {
+    _ctrlPressed = pressed;
+    updateTemporaryTool();
+}
+
+// Shift switches the terrain sculpt tools to smooth. Ctrl switches a paired tool to its other variant (+/-).
+void TerraBrushEditor::updateTemporaryTool() {
+    _temporaryTool = TerrainToolType::TERRAINTOOLTYPE_NONE;
+
+    if (_shiftPressed && (_currentToolType == TerrainToolType::TERRAINTOOLTYPE_TERRAINADD || _currentToolType == TerrainToolType::TERRAINTOOLTYPE_TERRAINREMOVE || _currentToolType == TerrainToolType::TERRAINTOOLTYPE_TERRAINFLATTEN)) {
+        _temporaryTool = TerrainToolType::TERRAINTOOLTYPE_TERRAINSMOOTH;
+    } else if (_ctrlPressed) {
+        _temporaryTool = ToolCatalog::getAlternateTool(_currentToolType);
     }
 
     TerrainToolType toolType = get_selectedToolType();
@@ -897,6 +891,7 @@ void TerraBrushEditor::set_enabled(const bool value) {
         add_child(_brushDecal);
 
         _brushDecal->setSize(_brushSize);
+        updateBrushTint();
         updateBrushImage();
 
         _toolInfo = memnew(ToolInfo);
@@ -1018,6 +1013,7 @@ TerrainToolType TerraBrushEditor::get_selectedToolType() const {
 void TerraBrushEditor::set_selectedToolType(const TerrainToolType value) {
     if (_temporaryTool == TerrainToolType::TERRAINTOOLTYPE_NONE) {
         _currentToolType = value;
+        ToolCatalog::setLastUsedTool(value);
 
         updateCurrentTool();
     }
