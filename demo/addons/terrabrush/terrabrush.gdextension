@@ -17,13 +17,3 @@ windows.release.x86_64 = "res://addons/terrabrush/bin/libterrabrush.windows.rele
 linux.debug.x86_64 = "res://addons/terrabrush/bin/libterrabrush.linux.debug.x86_64.so"
 linux.release.x86_64 = "res://addons/terrabrush/bin/libterrabrush.linux.release.x86_64.so"
 
-macos.debug = "res://addons/terrabrush/bin/libterrabrush.macos.debug.framework/libterrabrush.macos.debug"
-macos.release = "res://addons/terrabrush/bin/libterrabrush.macos.release.framework/libterrabrush.macos.release"
-
-web.debug = "res://addons/terrabrush/bin/libterrabrush.web.debug.wasm32.wasm"
-web.release = "res://addons/terrabrush/bin/libterrabrush.web.release.wasm32.wasm"
-
-android.debug.arm64 = "res://addons/terrabrush/bin/libterrabrush.android.debug.arm64.so"
-android.release.arm64 = "res://addons/terrabrush/bin/libterrabrush.android.release.arm64.so"
-android.debug.x86_64 = "res://addons/terrabrush/bin/libterrabrush.android.debug.arm64.so"
-android.release.x86_64 = "res://addons/terrabrush/bin/libterrabrush.android.release.arm64.so"
