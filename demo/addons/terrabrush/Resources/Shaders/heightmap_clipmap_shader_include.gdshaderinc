@@ -38,6 +38,8 @@ uniform bool ApplyMetaInfoTextures = false;
 #if CURRENT_RENDERER != RENDERER_COMPATIBILITY
 uniform sampler2DArray MetaInfoTextures: filter_nearest;
 uniform vec4[100] MetaInfoColors;
+uniform int ObjectsDebugMode = 0; // Editor debug view of an object layer: 0 = off, 1 = density, 2 = size, 3 = set mix
+uniform sampler2DArray ObjectsDebugTextures : filter_nearest, repeat_disable;
 #endif
 
 const int ALPHA_CHANNEL_USAGE_NONE = 0;
@@ -432,6 +434,16 @@ void calculateHeightmapFragment(
 		if (metaInfoTexture.r >= 0.0) {
 			albedo *= MetaInfoColors[int(metaInfoTexture.r)].rgb;
 		}
+    }
+
+    if (ObjectsDebugMode > 0) {
+        vec4 objectsTexel = texture(ObjectsDebugTextures, zoneUV);
+        float value = ObjectsDebugMode == 1 ? objectsTexel.a : (ObjectsDebugMode == 2 ? objectsTexel.r : objectsTexel.b);
+        // Heatmap: blue (0) through green and yellow to red (1)
+        vec3 heat = clamp(vec3(1.5) - abs(vec3(4.0 * value) - vec3(3.0, 2.0, 1.0)), 0.0, 1.0);
+        // No density stays uncoloured; size and set mix are faded where nothing grows
+        float strength = ObjectsDebugMode == 1 ? (value > 0.0 ? 0.75 : 0.0) : (objectsTexel.a > 0.0 ? 0.75 : 0.3);
+        albedo = mix(albedo, heat, strength);
     }
 #endif
 

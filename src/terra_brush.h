@@ -86,6 +86,7 @@ private:
 
     // Meta info settings
     bool _showMetaInfo = false;
+    int _objectsDebugMode = 0; // Editor only, not saved
     TypedArray<Ref<MetaInfoLayerResource>> _metaInfoLayers = TypedArray<Ref<MetaInfoLayerResource>>();
 
     // Zones
@@ -219,6 +220,7 @@ public:
     void createSplatmaps(Ref<ZoneResource> zone);
     void createObjects();
     void updateObjectsHeight(TypedArray<Ref<ZoneResource>> zones);
+    void setObjectsDebugView(const int mode, const int objectsIndex);
     void updateCameraPosition(Camera3D *viewportCamera);
     void saveResources();
     void addInteractionPoint(float x, float y);

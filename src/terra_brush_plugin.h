@@ -54,6 +54,7 @@ private:
     void onDockFoliageSelected(const int index);
     void onDockObjectSelected(const int index);
     void onDockObjectPaintChannelSelected(const int channel);
+    void onDockObjectsDebugModeChanged(const int mode);
     void onDockMetaInfoSelected(const int index);
     void onDockColorSelected(const Color value);
 

@@ -24,6 +24,7 @@ using namespace godot;
 void TerraBrush::_bind_methods() {
     ClassDB::bind_method(D_METHOD("onTerrainCollisionUpdated"), &TerraBrush::onTerrainCollisionUpdated);
     ClassDB::bind_method(D_METHOD("getPositionInformation", "x", "y"), &TerraBrush::getPositionInformation);
+    ClassDB::bind_method(D_METHOD("setObjectsDebugView", "mode", "objectsIndex"), &TerraBrush::setObjectsDebugView);
     ClassDB::bind_method(D_METHOD("addInteractionPoint", "x", "y"), &TerraBrush::addInteractionPoint);
     ClassDB::bind_method(D_METHOD("onUpdateTerrainSettings"), &TerraBrush::onUpdateTerrainSettings);
     ClassDB::bind_method(D_METHOD("getTerrainCollider"), &TerraBrush::getTerrainCollider);
@@ -627,6 +628,7 @@ void TerraBrush::loadTerrain() {
     _terrain->set_collisionOnly(_collisionOnly);
     _terrain->set_createCollisionInThread(_createCollisionInThread);
     _terrain->set_showMetaInfo(_showMetaInfo);
+    _terrain->set_objectsDebugMode(_objectsDebugMode);
     _terrain->set_metaInfoLayers(_metaInfoLayers);
 
     // This is attached to emit the initialized event
@@ -997,6 +999,19 @@ void TerraBrush::createObjects() {
     }
 
     _terrainZones->updateObjectsTextures();
+}
+
+// Shows one channel of an object layer on the terrain (mode: 0 = off, 1 = density, 2 = size, 3 = set mix)
+void TerraBrush::setObjectsDebugView(const int mode, const int objectsIndex) {
+    _objectsDebugMode = objectsIndex < 0 ? 0 : mode;
+
+    if (!_terrainZones.is_null()) {
+        _terrainZones->set_objectsTexturesLayer(_objectsDebugMode > 0 ? objectsIndex : -1);
+    }
+
+    if (_terrain != nullptr) {
+        _terrain->set_objectsDebugMode(_objectsDebugMode);
+    }
 }
 
 void TerraBrush::updateObjectsHeight(TypedArray<Ref<ZoneResource>> zones) {

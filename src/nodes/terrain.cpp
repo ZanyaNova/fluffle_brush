@@ -74,6 +74,15 @@ void Terrain::set_zonesSize(const int value) {
     _zonesSize = value;
 }
 
+void Terrain::set_objectsDebugMode(const int value) {
+    _objectsDebugMode = value;
+
+    if (_clipmap != nullptr && !_clipmap->get_shader().is_null() && !_terrainZones.is_null()) {
+        _clipmap->get_shader()->set_shader_parameter(StringNames::ObjectsDebugMode(), _objectsDebugMode);
+        _clipmap->get_shader()->set_shader_parameter(StringNames::ObjectsDebugTextures(), _terrainZones->get_objectsTextures());
+    }
+}
+
 void Terrain::set_resolution(const int value) {
     _resolution = value;
 }
@@ -534,6 +543,8 @@ void Terrain::buildTerrain() {
         if (Engine::get_singleton()->is_editor_hint()) {
             _clipmap->get_shader()->set_shader_parameter(StringNames::ApplyLockTextures(), true);
             _clipmap->get_shader()->set_shader_parameter(StringNames::LockTextures(), _terrainZones->get_lockTextures());
+            _clipmap->get_shader()->set_shader_parameter(StringNames::ObjectsDebugMode(), _objectsDebugMode);
+            _clipmap->get_shader()->set_shader_parameter(StringNames::ObjectsDebugTextures(), _terrainZones->get_objectsTextures());
             if (_metaInfoLayers.size() > 0) {
                 _clipmap->get_shader()->set_shader_parameter(StringNames::ApplyMetaInfoTextures(), _showMetaInfo);
                 _clipmap->get_shader()->set_shader_parameter(StringNames::MetaInfoTextures(), _terrainZones->get_metaInfoTextures());

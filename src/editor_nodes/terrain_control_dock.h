@@ -13,6 +13,8 @@
 #include <godot_cpp/classes/v_box_container.hpp>
 #include <godot_cpp/classes/slider.hpp>
 #include <godot_cpp/classes/color_picker_button.hpp>
+#include <godot_cpp/classes/option_button.hpp>
+#include <godot_cpp/classes/check_button.hpp>
 #include <godot_cpp/classes/editor_resource_preview.hpp>
 #include <godot_cpp/classes/input_event.hpp>
 
@@ -30,6 +32,8 @@ private:
     int _selectedFoliageIndex = 0;
     int _selectedObjectIndex = 0;
     int _objectPaintChannel = 0;
+    OptionButton *_debugViewSelector = nullptr;
+    CheckButton *_debugViewToggle = nullptr;
     int _selectedMetaInfoIndex = 0;
     Color _selectedColor = Color(0, 0, 0, 1.0);
 
@@ -66,6 +70,7 @@ private:
     void onSelectedFoliageIndexChange(const int index);
     void onSelectedObjectIndexChange(const int index);
     void onObjectPaintChannelSelected(const int index);
+    void onDebugViewChanged(const Variant value);
     void onSelectedMetaInfoIndexChange(const int index);
     void onSelectedColorChange(const Color value);
     void updateSelectedBrush();
@@ -91,6 +96,7 @@ public:
     void set_editorResourcePreview(EditorResourcePreview *value);
 
     void setBrushSize(const int value);
+    void setObjectsDebugMode(const int value);
     void setBrushStrength(const float value);
     void setSlopeValue(const Vector2 value);
     void setSelectedBrushIndex(const int index);

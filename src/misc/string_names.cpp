@@ -81,6 +81,8 @@ const StringName StringNames::TexturesTriplanar() { return "TexturesTriplanar"; 
 const StringName StringNames::UseSharpTransitions() { return "UseSharpTransitions"; }
 const StringName StringNames::ApplyMetaInfoTextures() { return "ApplyMetaInfoTextures"; }
 const StringName StringNames::MetaInfoTextures() { return "MetaInfoTextures"; }
+const StringName StringNames::ObjectsDebugMode() { return "ObjectsDebugMode"; }
+const StringName StringNames::ObjectsDebugTextures() { return "ObjectsDebugTextures"; }
 const StringName StringNames::MetaInfoColors() { return "MetaInfoColors"; }
 const StringName StringNames::Color() { return "Color"; }
 const StringName StringNames::Compatibility() { return "Compatibility"; }

@@ -26,7 +26,8 @@ private:
     Ref<Texture2DArray> _colorTextures = nullptr;
     Ref<Texture2DArray> _splatmapsTextures = nullptr;
     TypedArray<Ref<Texture2DArray>> _foliagesTextures = TypedArray<Ref<Texture2DArray>>();
-    Ref<Texture2DArray> _objectsTextures = nullptr; // This should be TypedArray<Ref<Texture2DArray>> like foliages but it's unused for now. Might remove it later.
+    Ref<Texture2DArray> _objectsTextures = nullptr; // Objects image of one layer per zone, for the editor's objects debug view
+    int _objectsTexturesLayer = -1; // Layer uploaded to _objectsTextures, -1 for none
     Ref<Texture2DArray> _waterTextures = nullptr;
     Ref<Texture2DArray> _snowTextures = nullptr;
     Ref<Texture2DArray> _metaInfoTextures = nullptr;
@@ -67,6 +68,9 @@ public:
     void updateFoliagesTextures();
     void updateFoliagesTextures(int foliageIndex);
     void updateObjectsTextures();
+    void updateZoneObjectsTexture(Ref<ZoneResource> zone);
+    int get_objectsTexturesLayer() const;
+    void set_objectsTexturesLayer(const int value);
     void updateWaterTextures();
     void updateZoneWaterTexture(Ref<ZoneResource> zone);
     void updateSnowTextures();

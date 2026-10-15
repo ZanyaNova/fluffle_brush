@@ -66,6 +66,7 @@ void TerraBrushPlugin::_bind_methods() {
     ClassDB::bind_method(D_METHOD("onDockFoliageSelected", "index"), &TerraBrushPlugin::onDockFoliageSelected);
     ClassDB::bind_method(D_METHOD("onDockObjectSelected", "index"), &TerraBrushPlugin::onDockObjectSelected);
     ClassDB::bind_method(D_METHOD("onDockObjectPaintChannelSelected", "channel"), &TerraBrushPlugin::onDockObjectPaintChannelSelected);
+    ClassDB::bind_method(D_METHOD("onDockObjectsDebugModeChanged", "mode"), &TerraBrushPlugin::onDockObjectsDebugModeChanged);
     ClassDB::bind_method(D_METHOD("onDockMetaInfoSelected", "index"), &TerraBrushPlugin::onDockMetaInfoSelected);
     ClassDB::bind_method(D_METHOD("onDockColorSelected", "value"), &TerraBrushPlugin::onDockColorSelected);
 
@@ -253,10 +254,12 @@ void TerraBrushPlugin::addDock() {
     _terrainControlDock->connect("foliageSelected", Callable(this, "onDockFoliageSelected"));
     _terrainControlDock->connect("objectSelected", Callable(this, "onDockObjectSelected"));
     _terrainControlDock->connect("objectPaintChannelSelected", Callable(this, "onDockObjectPaintChannelSelected"));
+    _terrainControlDock->connect("objectsDebugModeChanged", Callable(this, "onDockObjectsDebugModeChanged"));
     _terrainControlDock->connect("metaInfoSelected", Callable(this, "onDockMetaInfoSelected"));
     _terrainControlDock->connect("colorSelected", Callable(this, "onDockColorSelected"));
 
     _terrainControlDock->setBrushSize(_terraBrushEditor->get_brushSize());
+    _terrainControlDock->setObjectsDebugMode(_terraBrushEditor->get_objectsDebugMode());
     _terrainControlDock->setBrushStrength(_terraBrushEditor->get_brushStrength());
     _terrainControlDock->setSlopeValue(_terraBrushEditor->get_slopeValue());
     _terrainControlDock->setSelectedBrushIndex(_terraBrushEditor->get_brushIndex());
@@ -349,6 +352,10 @@ void TerraBrushPlugin::onDockObjectSelected(const int index) {
 
 void TerraBrushPlugin::onDockObjectPaintChannelSelected(const int channel) {
     _terraBrushEditor->set_objectPaintChannel(channel);
+}
+
+void TerraBrushPlugin::onDockObjectsDebugModeChanged(const int mode) {
+    _terraBrushEditor->set_objectsDebugMode(mode);
 }
 
 void TerraBrushPlugin::onDockMetaInfoSelected(const int index) {

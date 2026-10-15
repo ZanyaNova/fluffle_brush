@@ -86,6 +86,8 @@ class StringNames {
         const static StringName UseSharpTransitions();
         const static StringName ApplyMetaInfoTextures();
         const static StringName MetaInfoTextures();
+        const static StringName ObjectsDebugMode();
+        const static StringName ObjectsDebugTextures();
         const static StringName MetaInfoColors();
         const static StringName Color();
         const static StringName Compatibility();

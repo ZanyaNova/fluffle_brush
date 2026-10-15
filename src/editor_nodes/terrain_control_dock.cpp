@@ -11,6 +11,7 @@
 
 #include <godot_cpp/classes/margin_container.hpp>
 #include <godot_cpp/classes/option_button.hpp>
+#include <godot_cpp/classes/check_button.hpp>
 #include <godot_cpp/classes/v_box_container.hpp>
 #include <godot_cpp/classes/tab_container.hpp>
 #include <godot_cpp/classes/control.hpp>
@@ -34,6 +35,7 @@ void TerrainControlDock::_bind_methods() {
     ClassDB::bind_method(D_METHOD("onSelectedFoliageIndexChange", "index"), &TerrainControlDock::onSelectedFoliageIndexChange);
     ClassDB::bind_method(D_METHOD("onSelectedObjectIndexChange", "index"), &TerrainControlDock::onSelectedObjectIndexChange);
     ClassDB::bind_method(D_METHOD("onObjectPaintChannelSelected", "index"), &TerrainControlDock::onObjectPaintChannelSelected);
+    ClassDB::bind_method(D_METHOD("onDebugViewChanged", "value"), &TerrainControlDock::onDebugViewChanged);
     ClassDB::bind_method(D_METHOD("onSelectedMetaInfoIndexChange", "index"), &TerrainControlDock::onSelectedMetaInfoIndexChange);
     ClassDB::bind_method(D_METHOD("onSelectedColorChange", "value"), &TerrainControlDock::onSelectedColorChange);
 
@@ -46,6 +48,7 @@ void TerrainControlDock::_bind_methods() {
     ADD_SIGNAL(MethodInfo("foliageSelected", PropertyInfo(Variant::INT, "index")));
     ADD_SIGNAL(MethodInfo("objectSelected", PropertyInfo(Variant::INT, "index")));
     ADD_SIGNAL(MethodInfo("objectPaintChannelSelected", PropertyInfo(Variant::INT, "channel")));
+    ADD_SIGNAL(MethodInfo("objectsDebugModeChanged", PropertyInfo(Variant::INT, "mode")));
     ADD_SIGNAL(MethodInfo("metaInfoSelected", PropertyInfo(Variant::INT, "index")));
     ADD_SIGNAL(MethodInfo("colorSelected", PropertyInfo(Variant::COLOR, "value")));
 }
@@ -279,6 +282,19 @@ void TerrainControlDock::onObjectPaintChannelSelected(const int index) {
     emit_signal("objectPaintChannelSelected", index);
 }
 
+// Both the selector and the switch land here; the mode is 0 when the switch is off, otherwise the selected view + 1
+void TerrainControlDock::onDebugViewChanged(const Variant value) {
+    int mode = _debugViewToggle->is_pressed() ? _debugViewSelector->get_selected() + 1 : 0;
+    emit_signal("objectsDebugModeChanged", mode);
+}
+
+void TerrainControlDock::setObjectsDebugMode(const int value) {
+    _debugViewToggle->set_pressed_no_signal(value > 0);
+    if (value > 0) {
+        _debugViewSelector->select(value - 1);
+    }
+}
+
 void TerrainControlDock::onSelectedObjectIndexChange(const int index) {
     setSelectedObjectIndex(index);
     emit_signal("objectSelected", index);
@@ -453,6 +469,23 @@ void TerrainControlDock::buildLayout() {
 
                                     _brushesContainer = memnew(HFlowContainer);
                                     toolsBrushesVBoxContainer->add_child(_brushesContainer);
+                                }
+
+                                // Only one debug view can show at a time, so a single selector picks it and a switch turns it on
+                                ResponsiveGrid *debugViewGrid = memnew(ResponsiveGrid);
+                                toolsVBoxContainer->add_child(debugViewGrid);
+                                { // ResponsiveGrid
+                                    _debugViewSelector = memnew(OptionButton);
+                                    _debugViewSelector->add_item("Object density");
+                                    _debugViewSelector->add_item("Object size");
+                                    _debugViewSelector->add_item("Object set mix");
+                                    _debugViewSelector->set_tooltip_text("Shown for the selected object layer");
+                                    _debugViewSelector->connect("item_selected", Callable(this, "onDebugViewChanged"));
+                                    debugViewGrid->addRow("Debug view", _debugViewSelector);
+
+                                    _debugViewToggle = memnew(CheckButton);
+                                    _debugViewToggle->connect("toggled", Callable(this, "onDebugViewChanged"));
+                                    debugViewGrid->addRow("Show debug view", _debugViewToggle, false);
                                 }
                             }
                         }

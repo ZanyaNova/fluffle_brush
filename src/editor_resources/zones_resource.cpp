@@ -13,6 +13,8 @@ void ZonesResource::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_zones"), &ZonesResource::get_zones);
     ClassDB::bind_method(D_METHOD("set_zones", "value"), &ZonesResource::set_zones);
     ADD_PROPERTY(PropertyInfo(Variant::ARRAY, "zones", PROPERTY_HINT_TYPE_STRING, "24/17:ZoneResource"), "set_zones", "get_zones");
+
+    ClassDB::bind_method(D_METHOD("get_objectsTextures"), &ZonesResource::get_objectsTextures);
 }
 
 ZonesResource::ZonesResource() {
@@ -157,18 +159,49 @@ void ZonesResource::updateFoliagesTextures(int foliageIndex) {
 }
 
 void ZonesResource::updateObjectsTextures() {
+    // Only the layer shown by the objects debug view is uploaded
+    if (_objectsTexturesLayer < 0) {
+        return;
+    }
+
     TypedArray<Ref<Image>> images = TypedArray<Ref<Image>>();
     for (Ref<ZoneResource> zone : _zones) {
-        if (zone->get_objectsImage().size() > 0) {
-            for (Ref<Image> objectTexture : zone->get_objectsImage()) {
-                images.append(objectTexture);
-            }
+        if (zone->get_objectsImage().size() <= _objectsTexturesLayer) {
+            return;
         }
+        images.append(zone->get_objectsImage()[_objectsTexturesLayer]);
     }
 
     if (images.size() > 0) {
         _objectsTextures->create_from_images(images);
     }
+}
+
+void ZonesResource::updateZoneObjectsTexture(Ref<ZoneResource> zone) {
+    if (_objectsTexturesLayer < 0 || zone->get_objectsImage().size() <= _objectsTexturesLayer) {
+        return;
+    }
+
+    int zoneIndex = _zones.find(zone);
+    // A zone added since the last full upload needs the whole array rebuilt
+    if (zoneIndex >= _objectsTextures->get_layers()) {
+        updateObjectsTextures();
+        return;
+    }
+
+    _objectsTextures->update_layer(zone->get_objectsImage()[_objectsTexturesLayer], zoneIndex);
+}
+
+int ZonesResource::get_objectsTexturesLayer() const {
+    return _objectsTexturesLayer;
+}
+void ZonesResource::set_objectsTexturesLayer(const int value) {
+    if (_objectsTexturesLayer == value) {
+        return;
+    }
+
+    _objectsTexturesLayer = value;
+    updateObjectsTextures();
 }
 
 void ZonesResource::updateWaterTextures() {

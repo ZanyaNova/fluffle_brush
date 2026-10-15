@@ -53,6 +53,7 @@ private:
     int _foliageIndex = 0;
     int _objectIndex = 0;
     int _objectPaintChannel = 0;
+    int _objectsDebugMode = 0;
     int _metaInfoLayerIndex = 0;
     float _selectedSetHeight = 0;
     float _selectedSetAngle = 0;
@@ -167,6 +168,9 @@ public:
 
     int get_objectPaintChannel() const;
     void set_objectPaintChannel(const int value);
+
+    int get_objectsDebugMode() const;
+    void set_objectsDebugMode(const int value);
 
     int get_selectedMetaInfoIndex() const;
     void set_selectedMetaInfoIndex(const int value);

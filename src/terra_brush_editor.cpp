@@ -91,6 +91,8 @@ void TerraBrushEditor::_bind_methods() {
     ClassDB::bind_method(D_METHOD("set_selectedObjectIndex", "value"), &TerraBrushEditor::set_selectedObjectIndex);
     ClassDB::bind_method(D_METHOD("get_objectPaintChannel"), &TerraBrushEditor::get_objectPaintChannel);
     ClassDB::bind_method(D_METHOD("set_objectPaintChannel", "value"), &TerraBrushEditor::set_objectPaintChannel);
+    ClassDB::bind_method(D_METHOD("get_objectsDebugMode"), &TerraBrushEditor::get_objectsDebugMode);
+    ClassDB::bind_method(D_METHOD("set_objectsDebugMode", "value"), &TerraBrushEditor::set_objectsDebugMode);
 
     ClassDB::bind_method(D_METHOD("get_selectedMetaInfoIndex"), &TerraBrushEditor::get_selectedMetaInfoIndex);
     ClassDB::bind_method(D_METHOD("set_selectedMetaInfoIndex", "value"), &TerraBrushEditor::set_selectedMetaInfoIndex);
@@ -864,7 +866,16 @@ void TerraBrushEditor::set_terraBrushNode(const TerraBrush *terraBrushNode) {
         set_brushIndex(0);
     }
 
+    // The debug view belongs to the edited node, so the previous one goes back to normal
+    if (_terraBrushNode != nullptr && _terraBrushNode != terraBrushNode) {
+        _terraBrushNode->setObjectsDebugView(0, -1);
+    }
+
     _terraBrushNode = const_cast<TerraBrush*>(terraBrushNode);
+
+    if (_terraBrushNode != nullptr) {
+        _terraBrushNode->setObjectsDebugView(_objectsDebugMode, _objectIndex);
+    }
 }
 
 void TerraBrushEditor::set_editorUndoRedo(EditorUndoRedoManager *undoRedo) {
@@ -1058,6 +1069,10 @@ int TerraBrushEditor::get_selectedObjectIndex() const {
 void TerraBrushEditor::set_selectedObjectIndex(const int value) {
     _objectIndex = value;
 
+    if (_terraBrushNode != nullptr) {
+        _terraBrushNode->setObjectsDebugView(_objectsDebugMode, _objectIndex);
+    }
+
     if (!_currentTool.is_null() && Object::cast_to<ObjectTool>(_currentTool.ptr()) != nullptr) {
         Ref<ObjectTool> objectTool = Object::cast_to<ObjectTool>(_currentTool.ptr());
         objectTool->updateSelectedObjectIndex(value);
@@ -1073,6 +1088,17 @@ void TerraBrushEditor::set_objectPaintChannel(const int value) {
     if (!_currentTool.is_null() && Object::cast_to<ObjectTool>(_currentTool.ptr()) != nullptr) {
         Ref<ObjectTool> objectTool = Object::cast_to<ObjectTool>(_currentTool.ptr());
         objectTool->updatePaintChannel((ObjectPaintChannel) value);
+    }
+}
+
+int TerraBrushEditor::get_objectsDebugMode() const {
+    return _objectsDebugMode;
+}
+void TerraBrushEditor::set_objectsDebugMode(const int value) {
+    _objectsDebugMode = value;
+
+    if (_terraBrushNode != nullptr) {
+        _terraBrushNode->setObjectsDebugView(_objectsDebugMode, _objectIndex);
     }
 }
 

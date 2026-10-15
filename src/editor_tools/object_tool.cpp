@@ -71,6 +71,12 @@ void ObjectTool::paint(TerrainToolType toolType, Ref<Image> brushImage, int brus
     }));
 
     objectsNode->updateMeshesFromTool();
+
+    if (_terraBrush->get_terrainZones()->get_objectsTexturesLayer() == _selectedObjectIndex) {
+        for (Ref<ZoneResource> zone : _sculptedZones) {
+            _terraBrush->get_terrainZones()->updateZoneObjectsTexture(zone);
+        }
+    }
 }
 
 void ObjectTool::updateSelectedObjectIndex(int value) {

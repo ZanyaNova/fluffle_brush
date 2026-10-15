@@ -59,6 +59,7 @@ private:
     bool _collisionOnly = false;
     bool _createCollisionInThread = false;
     bool _showMetaInfo = false;
+    int _objectsDebugMode = 0;
     TypedArray<Ref<MetaInfoLayerResource>> _metaInfoLayers = TypedArray<Ref<MetaInfoLayerResource>>();
 
     Ref<Thread> _collisionThread = nullptr;
@@ -111,6 +112,7 @@ public:
     void set_collisionOnly(const bool value);
     void set_createCollisionInThread(const bool value);
     void set_showMetaInfo(const bool value);
+    void set_objectsDebugMode(const int value);
     void set_metaInfoLayers(const TypedArray<Ref<MetaInfoLayerResource>> value);
 
     Clipmap *get_clipmap() const;
