@@ -65,6 +65,7 @@ void TerraBrushPlugin::_bind_methods() {
     ClassDB::bind_method(D_METHOD("onDockTextureSelected", "index"), &TerraBrushPlugin::onDockTextureSelected);
     ClassDB::bind_method(D_METHOD("onDockFoliageSelected", "index"), &TerraBrushPlugin::onDockFoliageSelected);
     ClassDB::bind_method(D_METHOD("onDockObjectSelected", "index"), &TerraBrushPlugin::onDockObjectSelected);
+    ClassDB::bind_method(D_METHOD("onDockObjectPaintChannelSelected", "channel"), &TerraBrushPlugin::onDockObjectPaintChannelSelected);
     ClassDB::bind_method(D_METHOD("onDockMetaInfoSelected", "index"), &TerraBrushPlugin::onDockMetaInfoSelected);
     ClassDB::bind_method(D_METHOD("onDockColorSelected", "value"), &TerraBrushPlugin::onDockColorSelected);
 
@@ -251,6 +252,7 @@ void TerraBrushPlugin::addDock() {
     _terrainControlDock->connect("textureSelected", Callable(this, "onDockTextureSelected"));
     _terrainControlDock->connect("foliageSelected", Callable(this, "onDockFoliageSelected"));
     _terrainControlDock->connect("objectSelected", Callable(this, "onDockObjectSelected"));
+    _terrainControlDock->connect("objectPaintChannelSelected", Callable(this, "onDockObjectPaintChannelSelected"));
     _terrainControlDock->connect("metaInfoSelected", Callable(this, "onDockMetaInfoSelected"));
     _terrainControlDock->connect("colorSelected", Callable(this, "onDockColorSelected"));
 
@@ -343,6 +345,10 @@ void TerraBrushPlugin::onDockFoliageSelected(const int index) {
 
 void TerraBrushPlugin::onDockObjectSelected(const int index) {
     _terraBrushEditor->set_selectedObjectIndex(index);
+}
+
+void TerraBrushPlugin::onDockObjectPaintChannelSelected(const int channel) {
+    _terraBrushEditor->set_objectPaintChannel(channel);
 }
 
 void TerraBrushPlugin::onDockMetaInfoSelected(const int index) {

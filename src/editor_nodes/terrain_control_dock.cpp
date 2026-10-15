@@ -10,6 +10,7 @@
 #include "../misc/tool_catalog.h"
 
 #include <godot_cpp/classes/margin_container.hpp>
+#include <godot_cpp/classes/option_button.hpp>
 #include <godot_cpp/classes/v_box_container.hpp>
 #include <godot_cpp/classes/tab_container.hpp>
 #include <godot_cpp/classes/control.hpp>
@@ -32,6 +33,7 @@ void TerrainControlDock::_bind_methods() {
     ClassDB::bind_method(D_METHOD("onSelectedTextureIndexChange", "index"), &TerrainControlDock::onSelectedTextureIndexChange);
     ClassDB::bind_method(D_METHOD("onSelectedFoliageIndexChange", "index"), &TerrainControlDock::onSelectedFoliageIndexChange);
     ClassDB::bind_method(D_METHOD("onSelectedObjectIndexChange", "index"), &TerrainControlDock::onSelectedObjectIndexChange);
+    ClassDB::bind_method(D_METHOD("onObjectPaintChannelSelected", "index"), &TerrainControlDock::onObjectPaintChannelSelected);
     ClassDB::bind_method(D_METHOD("onSelectedMetaInfoIndexChange", "index"), &TerrainControlDock::onSelectedMetaInfoIndexChange);
     ClassDB::bind_method(D_METHOD("onSelectedColorChange", "value"), &TerrainControlDock::onSelectedColorChange);
 
@@ -43,6 +45,7 @@ void TerrainControlDock::_bind_methods() {
     ADD_SIGNAL(MethodInfo("textureSelected", PropertyInfo(Variant::INT, "index")));
     ADD_SIGNAL(MethodInfo("foliageSelected", PropertyInfo(Variant::INT, "index")));
     ADD_SIGNAL(MethodInfo("objectSelected", PropertyInfo(Variant::INT, "index")));
+    ADD_SIGNAL(MethodInfo("objectPaintChannelSelected", PropertyInfo(Variant::INT, "channel")));
     ADD_SIGNAL(MethodInfo("metaInfoSelected", PropertyInfo(Variant::INT, "index")));
     ADD_SIGNAL(MethodInfo("colorSelected", PropertyInfo(Variant::COLOR, "value")));
 }
@@ -164,8 +167,18 @@ void TerrainControlDock::updateToolOptions() {
 // Toggles are added with expand = false.
 void TerrainControlDock::buildToolOptions(const ToolCatalogEntry &entry) {
     switch (entry.addTool) {
+        case TerrainToolType::TERRAINTOOLTYPE_OBJECTPAINTADD: {
+            OptionButton *channelSelector = memnew(OptionButton);
+            channelSelector->add_item("Density", ObjectPaintChannel::OBJECTPAINTCHANNEL_DENSITY);
+            channelSelector->add_item("Size", ObjectPaintChannel::OBJECTPAINTCHANNEL_SIZE);
+            channelSelector->add_item("Set mix", ObjectPaintChannel::OBJECTPAINTCHANNEL_SETMIX);
+            channelSelector->select(_objectPaintChannel);
+            channelSelector->set_tooltip_text("Density: how many objects. Size: small to large within the size range. Set mix: share of objects from the second set.");
+            channelSelector->connect("item_selected", Callable(this, "onObjectPaintChannelSelected"));
+            _toolOptionsContainer->addRow("Paint", channelSelector);
+            break;
+        }
         default:
-            // No tool has options yet
             break;
     }
 }
@@ -259,6 +272,11 @@ void TerrainControlDock::onSelectedTextureIndexChange(const int index) {
 void TerrainControlDock::onSelectedFoliageIndexChange(const int index) {
     setSelectedFoliageIndex(index);
     emit_signal("foliageSelected", index);
+}
+
+void TerrainControlDock::onObjectPaintChannelSelected(const int index) {
+    _objectPaintChannel = index;
+    emit_signal("objectPaintChannelSelected", index);
 }
 
 void TerrainControlDock::onSelectedObjectIndexChange(const int index) {

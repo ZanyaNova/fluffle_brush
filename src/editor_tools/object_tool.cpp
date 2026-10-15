@@ -36,6 +36,8 @@ void ObjectTool::paint(TerrainToolType toolType, Ref<Image> brushImage, int brus
     if (
         (currentObject->get_definition()->get_strategy() == ObjectStrategy::OBJECTSTRATEGY_PACKEDSCENES && currentObject->get_definition()->get_objectScenes().size() == 0) ||
         (currentObject->get_definition()->get_strategy() == ObjectStrategy::OBJECTSTRATEGY_OCTREEMULTIMESHES && currentObject->get_definition()->get_lodMeshes().size() == 0 && currentObject->get_definition()->get_objectScenes().size() == 0) ||
+        // Only octree layers read density, size and set mix
+        (currentObject->get_definition()->get_strategy() != ObjectStrategy::OBJECTSTRATEGY_OCTREEMULTIMESHES && (toolType == TerrainToolType::TERRAINTOOLTYPE_OBJECTPAINTADD || toolType == TerrainToolType::TERRAINTOOLTYPE_OBJECTPAINTREMOVE)) ||
         currentObject->get_hide()
     ) {
         return;
@@ -57,7 +59,7 @@ void ObjectTool::paint(TerrainToolType toolType, Ref<Image> brushImage, int brus
         Color newColor = currentPixel;
 
         if (pixelBrushStrength > 0) {
-            newColor = toolType == TerrainToolType::TERRAINTOOLTYPE_OBJECTADD ? Color(1, 0, 0, 1) : Color(1, 1, 1, 0);
+            newColor = getPaintedColor(toolType, currentPixel, pixelBrushStrength, brushStrength);
 
             if (newColor != currentPixel) {
                 imageZoneInfo.image->set_pixel(xPosition, yPosition, newColor);
@@ -73,4 +75,45 @@ void ObjectTool::paint(TerrainToolType toolType, Ref<Image> brushImage, int brus
 
 void ObjectTool::updateSelectedObjectIndex(int value) {
     _selectedObjectIndex = value;
+}
+
+void ObjectTool::updatePaintChannel(ObjectPaintChannel value) {
+    _paintChannel = value;
+}
+
+// Add and remove only set the density (alpha), so painted size and set mix survive. Painting moves the selected channel up or down.
+Color ObjectTool::getPaintedColor(TerrainToolType toolType, Color currentPixel, float pixelBrushStrength, float brushStrength) const {
+    Color newColor = currentPixel;
+    switch (toolType) {
+        case TerrainToolType::TERRAINTOOLTYPE_OBJECTADD:
+            newColor.a = 1.0f;
+            break;
+        case TerrainToolType::TERRAINTOOLTYPE_OBJECTREMOVE:
+            newColor.a = 0.0f;
+            break;
+        case TerrainToolType::TERRAINTOOLTYPE_OBJECTPAINTADD:
+        case TerrainToolType::TERRAINTOOLTYPE_OBJECTPAINTREMOVE: {
+            // The image stores 8 bits per channel, so work in whole levels. Every dab moves at least one level,
+            // otherwise soft brush edges would never change anything.
+            int levelStep = MAX((int) Math::round(PaintRate * brushStrength * pixelBrushStrength * 255.0f), 1);
+            if (toolType == TerrainToolType::TERRAINTOOLTYPE_OBJECTPAINTREMOVE) {
+                levelStep = -levelStep;
+            }
+
+            float &channel = _paintChannel == ObjectPaintChannel::OBJECTPAINTCHANNEL_SIZE ? newColor.r : _paintChannel == ObjectPaintChannel::OBJECTPAINTCHANNEL_SETMIX ? newColor.b : newColor.a;
+            int currentLevel = (int) Math::round(channel * 255.0f);
+            int newLevel = CLAMP(currentLevel + levelStep, 0, 255);
+            if (newLevel == currentLevel) {
+                return currentPixel;
+            }
+
+            // Image::set_pixel truncates when converting to 8 bits, so aim for the middle of the level
+            channel = MIN((newLevel + 0.5f) / 255.0f, 1.0f);
+            break;
+        }
+        default:
+            break;
+    }
+
+    return newColor;
 }

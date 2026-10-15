@@ -29,6 +29,7 @@ private:
     int _selectedTextureIndex = 0;
     int _selectedFoliageIndex = 0;
     int _selectedObjectIndex = 0;
+    int _objectPaintChannel = 0;
     int _selectedMetaInfoIndex = 0;
     Color _selectedColor = Color(0, 0, 0, 1.0);
 
@@ -64,6 +65,7 @@ private:
     void onSelectedTextureIndexChange(const int index);
     void onSelectedFoliageIndexChange(const int index);
     void onSelectedObjectIndexChange(const int index);
+    void onObjectPaintChannelSelected(const int index);
     void onSelectedMetaInfoIndexChange(const int index);
     void onSelectedColorChange(const Color value);
     void updateSelectedBrush();

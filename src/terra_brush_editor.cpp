@@ -89,6 +89,8 @@ void TerraBrushEditor::_bind_methods() {
 
     ClassDB::bind_method(D_METHOD("get_selectedObjectIndex"), &TerraBrushEditor::get_selectedObjectIndex);
     ClassDB::bind_method(D_METHOD("set_selectedObjectIndex", "value"), &TerraBrushEditor::set_selectedObjectIndex);
+    ClassDB::bind_method(D_METHOD("get_objectPaintChannel"), &TerraBrushEditor::get_objectPaintChannel);
+    ClassDB::bind_method(D_METHOD("set_objectPaintChannel", "value"), &TerraBrushEditor::set_objectPaintChannel);
 
     ClassDB::bind_method(D_METHOD("get_selectedMetaInfoIndex"), &TerraBrushEditor::get_selectedMetaInfoIndex);
     ClassDB::bind_method(D_METHOD("set_selectedMetaInfoIndex", "value"), &TerraBrushEditor::set_selectedMetaInfoIndex);
@@ -136,6 +138,8 @@ void TerraBrushEditor::_bind_methods() {
     BIND_ENUM_CONSTANT(TERRAINTOOLTYPE_FOLIAGEREMOVE);
     BIND_ENUM_CONSTANT(TERRAINTOOLTYPE_OBJECTADD);
     BIND_ENUM_CONSTANT(TERRAINTOOLTYPE_OBJECTREMOVE);
+    BIND_ENUM_CONSTANT(TERRAINTOOLTYPE_OBJECTPAINTADD);
+    BIND_ENUM_CONSTANT(TERRAINTOOLTYPE_OBJECTPAINTREMOVE);
     BIND_ENUM_CONSTANT(TERRAINTOOLTYPE_WATERADD);
     BIND_ENUM_CONSTANT(TERRAINTOOLTYPE_WATERREMOVE);
     BIND_ENUM_CONSTANT(TERRAINTOOLTYPE_WATERFLOWADD);
@@ -510,6 +514,8 @@ void TerraBrushEditor::showCurrentToolMenu(Viewport *viewport) {
             break;
         case TerrainToolType::TERRAINTOOLTYPE_OBJECTADD:
         case TerrainToolType::TERRAINTOOLTYPE_OBJECTREMOVE:
+        case TerrainToolType::TERRAINTOOLTYPE_OBJECTPAINTADD:
+        case TerrainToolType::TERRAINTOOLTYPE_OBJECTPAINTREMOVE:
             if (_terraBrushNode->get_objects().size() == 0) {
                 return;
             }
@@ -731,9 +737,12 @@ Ref<ToolBase> TerraBrushEditor::getToolForType(TerrainToolType toolType) {
             return foliageTool;
         }
         case TerrainToolType::TERRAINTOOLTYPE_OBJECTADD:
-        case TerrainToolType::TERRAINTOOLTYPE_OBJECTREMOVE: {
+        case TerrainToolType::TERRAINTOOLTYPE_OBJECTREMOVE:
+        case TerrainToolType::TERRAINTOOLTYPE_OBJECTPAINTADD:
+        case TerrainToolType::TERRAINTOOLTYPE_OBJECTPAINTREMOVE: {
             Ref<ObjectTool> objectTool = memnew(ObjectTool);
             objectTool->updateSelectedObjectIndex(_objectIndex);
+            objectTool->updatePaintChannel((ObjectPaintChannel) _objectPaintChannel);
             return objectTool;
         }
         case TerrainToolType::TERRAINTOOLTYPE_WATERADD:
@@ -1047,9 +1056,23 @@ int TerraBrushEditor::get_selectedObjectIndex() const {
     return _objectIndex;
 }
 void TerraBrushEditor::set_selectedObjectIndex(const int value) {
+    _objectIndex = value;
+
     if (!_currentTool.is_null() && Object::cast_to<ObjectTool>(_currentTool.ptr()) != nullptr) {
         Ref<ObjectTool> objectTool = Object::cast_to<ObjectTool>(_currentTool.ptr());
         objectTool->updateSelectedObjectIndex(value);
+    }
+}
+
+int TerraBrushEditor::get_objectPaintChannel() const {
+    return _objectPaintChannel;
+}
+void TerraBrushEditor::set_objectPaintChannel(const int value) {
+    _objectPaintChannel = value;
+
+    if (!_currentTool.is_null() && Object::cast_to<ObjectTool>(_currentTool.ptr()) != nullptr) {
+        Ref<ObjectTool> objectTool = Object::cast_to<ObjectTool>(_currentTool.ptr());
+        objectTool->updatePaintChannel((ObjectPaintChannel) value);
     }
 }
 
