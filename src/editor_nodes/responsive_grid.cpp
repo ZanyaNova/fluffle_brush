@@ -43,16 +43,22 @@ void ResponsiveGrid::clearRows() {
 // Switches to one column when the longest name plus the minimum control width does not fit in the grid width
 void ResponsiveGrid::updateLayout() {
     float labelsWidth = 0;
+    float controlsWidth = MinControlWidth;
     for (int i = 0; i < get_child_count(); i += 2) {
         Control *label = Object::cast_to<Control>(get_child(i));
         if (label != nullptr) {
             labelsWidth = Math::max(labelsWidth, label->get_combined_minimum_size().x);
         }
+
+        Control *control = i + 1 < get_child_count() ? Object::cast_to<Control>(get_child(i + 1)) : nullptr;
+        if (control != nullptr) {
+            controlsWidth = Math::max(controlsWidth, control->get_combined_minimum_size().x);
+        }
     }
 
     float width = get_size().x;
     if (width > 0) {
-        _wide = width >= labelsWidth + MinControlWidth + get_theme_constant("h_separation", "GridContainer");
+        _wide = width >= labelsWidth + controlsWidth + get_theme_constant("h_separation", "GridContainer");
     }
 
     set_columns(_wide ? 2 : 1);

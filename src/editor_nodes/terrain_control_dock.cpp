@@ -374,6 +374,7 @@ void TerrainControlDock::buildLayout() {
                                 // One grid per tool category
                                 for (int category = 0; category < ToolCategory::TOOLCATEGORY_COUNT; category++) {
                                     HFlowContainer *toolsGridContainer = memnew(HFlowContainer);
+                                    toolsGridContainer->set_alignment(FlowContainer::AlignmentMode::ALIGNMENT_CENTER);
                                     toolsVBoxContainer->add_child(toolsGridContainer);
                                     { // HFlowContainer
                                         for (const ToolCatalogEntry &entry : ToolCatalog::getEntries()) {
@@ -403,22 +404,14 @@ void TerrainControlDock::buildLayout() {
                                     _brushStrengthSlider->set_value(0.01);
                                     _brushStrengthSlider->set_step(0.01);
                                     brushSettingsGrid->addRow("Brush strength", _brushStrengthSlider);
+
+                                    _slopeValueAngleRangeSelector = memnew(AngleRangeSelector);
+                                    brushSettingsGrid->addRow("Slope angle limit", _slopeValueAngleRangeSelector);
                                 }
 
                                 _toolOptionsContainer = memnew(ResponsiveGrid);
                                 _toolOptionsContainer->set_visible(false); // Only visible when the selected tool has options
                                 toolsVBoxContainer->add_child(_toolOptionsContainer);
-
-                                VBoxContainer *slopeValueVBoxContainer = memnew(VBoxContainer);
-                                toolsVBoxContainer->add_child(slopeValueVBoxContainer);
-                                { // VBoxContainer
-                                    Label *label = memnew(Label);
-                                    label->set_text("Slope angle limit");
-                                    slopeValueVBoxContainer->add_child(label);
-
-                                    _slopeValueAngleRangeSelector = memnew(AngleRangeSelector);
-                                    slopeValueVBoxContainer->add_child(_slopeValueAngleRangeSelector);
-                                }
 
                                 VBoxContainer *colorVBoxContainer = memnew(VBoxContainer);
                                 toolsVBoxContainer->add_child(colorVBoxContainer);
