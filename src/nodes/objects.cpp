@@ -262,7 +262,10 @@ void Objects::updateMeshesFromTool() {
     // Nothing to do here, stuff has already been applied
 }
 
-void Objects::addRemoveObjectFromTool(bool add, int x, int y, Ref<ZoneResource> zone, Ref<Image> heightmapImage, Ref<Image> waterImage) {
+void Objects::refreshObjectAtPixel(int x, int y, Ref<ZoneResource> zone, Ref<Image> heightmapImage, Ref<Image> waterImage) {
+    Ref<Image> objectsImage = zone->get_objectsImage()[_objectsIndex];
+    bool add = objectsImage->get_pixel(x, y).a > 0.0f;
+
     int zoneIndex = _terrainZones->get_zones().find(zone);
     Node3D *containerNode = (Node3D*)(get_node_or_null(String::num_int64(zoneIndex)));
     if (containerNode == nullptr) {

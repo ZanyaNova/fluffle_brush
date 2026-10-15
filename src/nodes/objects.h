@@ -42,6 +42,6 @@ public:
 
     void updateObjectsHeight(TypedArray<Ref<ZoneResource>> zones) override;
     void updateMeshesFromTool() override;
-    void addRemoveObjectFromTool(bool add, int x, int y, Ref<ZoneResource> zone, Ref<Image> heightmapImage, Ref<Image> waterImage) override;
+    void refreshObjectAtPixel(int x, int y, Ref<ZoneResource> zone, Ref<Image> heightmapImage, Ref<Image> waterImage) override;
 };
 #endif

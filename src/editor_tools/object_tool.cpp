@@ -59,8 +59,10 @@ void ObjectTool::paint(TerrainToolType toolType, Ref<Image> brushImage, int brus
         if (pixelBrushStrength > 0) {
             newColor = toolType == TerrainToolType::TERRAINTOOLTYPE_OBJECTADD ? Color(1, 0, 0, 1) : Color(1, 1, 1, 0);
 
-            objectsNode->addRemoveObjectFromTool(toolType == TerrainToolType::TERRAINTOOLTYPE_OBJECTADD, xPosition, yPosition, imageZoneInfo.zone, heightmapImage, waterImage);
-            imageZoneInfo.image->set_pixel(xPosition, yPosition, newColor);
+            if (newColor != currentPixel) {
+                imageZoneInfo.image->set_pixel(xPosition, yPosition, newColor);
+                objectsNode->refreshObjectAtPixel(xPosition, yPosition, imageZoneInfo.zone, heightmapImage, waterImage);
+            }
 
             _sculptedZones.insert(imageZoneInfo.zone);
         }

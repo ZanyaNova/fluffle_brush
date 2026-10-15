@@ -58,6 +58,13 @@ void ObjectsOctreeMultiMesh::_physics_process(double delta) {
         return;
     }
 
+    // Paint calls only flag the update, so a stroke rebuilds the meshes at most once per physics frame
+    if (_toolUpdatePending) {
+        _toolUpdatePending = false;
+        waitForObjectsThread();
+        updateMeshesAsync();
+    }
+
     _updateTime += (float) delta;
     if (_updateTime >= _definition->get_updateTimeFrequency()) {
         Camera3D *camera = nullptr;
@@ -103,6 +110,9 @@ void ObjectsOctreeMultiMesh::initialize() {
         }
     }
 
+    waitForObjectsThread();
+    clearMeshesAndCollision();
+
     if (_definition->get_noiseTexture().is_null()) {
         Ref<Texture2D> defaultNoise = ResourceLoader::get_singleton()->load("res://addons/terrabrush/Resources/DefaultNoise.tres");
         _noiseImageCache = defaultNoise->get_image();
@@ -127,6 +137,30 @@ void ObjectsOctreeMultiMesh::initialize() {
     updateMeshes();
 
     _initialized = true;
+}
+
+void ObjectsOctreeMultiMesh::clearMeshesAndCollision() {
+    for (int i = 0; i < _multiMeshIntances.size(); i++) {
+        Array multiMeshInstanceInfos = _multiMeshIntances.values()[i];
+        for (int y = 0; y < multiMeshInstanceInfos.size(); y++) {
+            Dictionary multiMeshInstanceInfo = multiMeshInstanceInfos[y];
+            MultiMeshInstance3D *multiMeshInstance = Object::cast_to<MultiMeshInstance3D>(multiMeshInstanceInfo[MultiMeshInstanceInfo_MultiMeshInstanceKey]);
+            if (multiMeshInstance != nullptr) {
+                multiMeshInstance->queue_free();
+            }
+        }
+    }
+
+    _multiMeshIntances = TypedDictionary<int, Array>();
+    _collisionShapes = TypedDictionary<int, Dictionary>();
+    // The collision shapes themselves live under the StaticBody, which initialize() frees
+    _actualNodesWithCollision.clear();
+}
+
+void ObjectsOctreeMultiMesh::waitForObjectsThread() {
+    if (_objectsThread.is_valid() && _objectsThread->is_started()) {
+        _objectsThread->wait_to_finish();
+    }
 }
 
 void ObjectsOctreeMultiMesh::initializeSortedLODs() {
@@ -290,6 +324,7 @@ void ObjectsOctreeMultiMesh::initializeMeshesAndCollision() {
 void ObjectsOctreeMultiMesh::initializeOctree() {
     _octree = Ref<PointOctree>(memnew(PointOctree));
     _octree->init(15, Vector3(0, 0, 0), 1);
+    _nodesByTexel.clear();
 
     for (int zoneIndex = 0; zoneIndex < _terrainZones->get_zones().size(); zoneIndex++) {
         Ref<ZoneResource> zone = _terrainZones->get_zones()[zoneIndex];
@@ -315,9 +350,7 @@ void ObjectsOctreeMultiMesh::initializeOctree() {
                     waterImage,
                     x,
                     y,
-                    objectPixel,
-                    true,
-                    false
+                    objectPixel
                 );
             }
         }
@@ -536,7 +569,7 @@ CollisionShape3D* ObjectsOctreeMultiMesh::getCollisionForSceneNode(Node *node) {
     return nullptr;
 }
 
-void ObjectsOctreeMultiMesh::calculateObjectPresenceForPixel(Ref<ZoneResource> zone, Ref<Image> heightmapImage, Ref<Image> waterImage, int x, int y, Color pixelValue, bool add, bool checkExistingNode) {
+void ObjectsOctreeMultiMesh::calculateObjectPresenceForPixel(Ref<ZoneResource> zone, Ref<Image> heightmapImage, Ref<Image> waterImage, int x, int y, Color pixelValue) {
     if (pixelValue.a > 0.0f) {
         int objectFrequency = _definition->get_objectFrequency() < 1 ? _defaultObjectFrequency : _definition->get_objectFrequency();
         if (x % objectFrequency != 0 || y % objectFrequency != 0) {
@@ -554,44 +587,40 @@ void ObjectsOctreeMultiMesh::calculateObjectPresenceForPixel(Ref<ZoneResource> z
                 resultPosition -= Vector3(_zonesSize / 2, -getObjectHeight(heightmapImage, waterImage, heightImagePosition.x, heightImagePosition.y), _zonesSize / 2);
                 resultPosition += Vector3(zone->get_zonePosition().x * _zonesSize, 0, zone->get_zonePosition().y * _zonesSize);
 
-                std::vector<Ref<RefCounted>> existingNodes = checkExistingNode ? _octree->getNearby(resultPosition, 0.1f) : std::vector<Ref<RefCounted>>();
-                if (add && existingNodes.size() == 0) {
-                    int64_t nextId = _lastId;
-                    _lastId++;
+                int64_t nextId = _lastId;
+                _lastId++;
 
-                    float xRotation = 0;
-                    float yRotation = 0;
-                    float zRotation = 0;
+                float xRotation = 0;
+                float yRotation = 0;
+                float zRotation = 0;
 
-                    if (_definition->get_randomRotation()) {
-                        if (_definition->get_randomRotationMin().x != 0 || _definition->get_randomRotationMax().x != 0) {
-                            xRotation = Math::deg_to_rad(Utils::getNextFloatWithSeed((x * 1000) + y, _definition->get_randomRotationMin().x, _definition->get_randomRotationMax().x));
-                        }
-
-                        if (_definition->get_randomRotationMin().y != 0 || _definition->get_randomRotationMax().y != 0) {
-                            yRotation = Math::deg_to_rad(Utils::getNextFloatWithSeed((x * 1000) + y, _definition->get_randomRotationMin().y, _definition->get_randomRotationMax().y));
-                        }
-
-                        if (_definition->get_randomRotationMin().z != 0 || _definition->get_randomRotationMax().z != 0) {
-                            zRotation = Math::deg_to_rad(Utils::getNextFloatWithSeed((x * 1000) + y, _definition->get_randomRotationMin().z, _definition->get_randomRotationMax().z));
-                        }
+                if (_definition->get_randomRotation()) {
+                    if (_definition->get_randomRotationMin().x != 0 || _definition->get_randomRotationMax().x != 0) {
+                        xRotation = Math::deg_to_rad(Utils::getNextFloatWithSeed((x * 1000) + y, _definition->get_randomRotationMin().x, _definition->get_randomRotationMax().x));
                     }
 
-                    Vector3 resultRotation = Vector3(xRotation, yRotation, zRotation);
-                    float resultSizeFactor = _definition->get_randomSize() ? Utils::getNextFloatWithSeed((x * 1000) + y, _definition->get_randomSizeFactorMin(), _definition->get_randomSizeFactorMax()) : 1.0f;
+                    if (_definition->get_randomRotationMin().y != 0 || _definition->get_randomRotationMax().y != 0) {
+                        yRotation = Math::deg_to_rad(Utils::getNextFloatWithSeed((x * 1000) + y, _definition->get_randomRotationMin().y, _definition->get_randomRotationMax().y));
+                    }
 
-                    Ref<ObjectsOctreeNodeInfo> octreeNodeInfo = memnew(ObjectsOctreeNodeInfo);
-                    octreeNodeInfo->set_id(nextId);
-                    octreeNodeInfo->set_imagePosition(Vector2i(x, y));
-                    octreeNodeInfo->set_position(resultPosition);
-                    octreeNodeInfo->set_meshIndex(randomItemIndex);
-                    octreeNodeInfo->set_meshRotation(resultRotation);
-                    octreeNodeInfo->set_meshSizeFactor(resultSizeFactor);
-
-                    _octree->add(octreeNodeInfo, octreeNodeInfo->get_position(), octreeNodeInfo->get_id());
-                } else if (!add && existingNodes.size() == 1) {
-                    _octree->remove(existingNodes[0]);
+                    if (_definition->get_randomRotationMin().z != 0 || _definition->get_randomRotationMax().z != 0) {
+                        zRotation = Math::deg_to_rad(Utils::getNextFloatWithSeed((x * 1000) + y, _definition->get_randomRotationMin().z, _definition->get_randomRotationMax().z));
+                    }
                 }
+
+                Vector3 resultRotation = Vector3(xRotation, yRotation, zRotation);
+                float resultSizeFactor = _definition->get_randomSize() ? Utils::getNextFloatWithSeed((x * 1000) + y, _definition->get_randomSizeFactorMin(), _definition->get_randomSizeFactorMax()) : 1.0f;
+
+                Ref<ObjectsOctreeNodeInfo> octreeNodeInfo = memnew(ObjectsOctreeNodeInfo);
+                octreeNodeInfo->set_id(nextId);
+                octreeNodeInfo->set_imagePosition(Vector2i(x, y));
+                octreeNodeInfo->set_position(resultPosition);
+                octreeNodeInfo->set_meshIndex(randomItemIndex);
+                octreeNodeInfo->set_meshRotation(resultRotation);
+                octreeNodeInfo->set_meshSizeFactor(resultSizeFactor);
+
+                _octree->add(octreeNodeInfo, octreeNodeInfo->get_position(), octreeNodeInfo->get_id());
+                _nodesByTexel[getTexelKey(zone->get_zonePosition(), x, y)] = octreeNodeInfo;
             }
         }
     }
@@ -627,7 +656,7 @@ float ObjectsOctreeMultiMesh::getObjectHeight(Ref<Image> heightmapImage, Ref<Ima
 }
 
 void ObjectsOctreeMultiMesh::updateMeshesFromTool() {
-    updateMeshesAsync();
+    _toolUpdatePending = true;
 }
 
 void ObjectsOctreeMultiMesh::updateObjectsHeight(TypedArray<Ref<ZoneResource>> zones) {
@@ -635,17 +664,23 @@ void ObjectsOctreeMultiMesh::updateObjectsHeight(TypedArray<Ref<ZoneResource>> z
     updateMeshesAsync();
 }
 
-void ObjectsOctreeMultiMesh::addRemoveObjectFromTool(bool add, int x, int y, Ref<ZoneResource> zone, Ref<Image> heightmapImage, Ref<Image> waterImage) {
-    calculateObjectPresenceForPixel(
-        zone,
-        heightmapImage,
-        waterImage,
-        x,
-        y,
-        Color(1, 1, 1, 1), // White
-        add,
-        true
-    );
+void ObjectsOctreeMultiMesh::refreshObjectAtPixel(int x, int y, Ref<ZoneResource> zone, Ref<Image> heightmapImage, Ref<Image> waterImage) {
+    uint64_t texelKey = getTexelKey(zone->get_zonePosition(), x, y);
+    auto existingNode = _nodesByTexel.find(texelKey);
+    if (existingNode != _nodesByTexel.end()) {
+        _octree->remove(existingNode->second, existingNode->second->get_position());
+        _nodesByTexel.erase(existingNode);
+    }
+
+    Ref<Image> objectsImage = zone->get_objectsImage()[_objectsIndex];
+    calculateObjectPresenceForPixel(zone, heightmapImage, waterImage, x, y, objectsImage->get_pixel(x, y));
+}
+
+uint64_t ObjectsOctreeMultiMesh::getTexelKey(Vector2i zonePosition, int x, int y) const {
+    return (static_cast<uint64_t>(static_cast<uint16_t>(zonePosition.x)) << 48) |
+        (static_cast<uint64_t>(static_cast<uint16_t>(zonePosition.y)) << 32) |
+        (static_cast<uint64_t>(static_cast<uint16_t>(x)) << 16) |
+        static_cast<uint64_t>(static_cast<uint16_t>(y));
 }
 
 Vector2 ObjectsOctreeMultiMesh::getHeightPositionForResolution(Vector2 position, int resolutionZoneSize) {

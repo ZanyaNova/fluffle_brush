@@ -20,6 +20,7 @@
 #include <godot_cpp/variant/typed_dictionary.hpp>
 
 #include <unordered_set>
+#include <unordered_map>
 
 using namespace godot;
 
@@ -110,11 +111,15 @@ private:
     Ref<Thread> _objectsThread = nullptr;
     bool _initialized = false;
     int64_t _lastId = 0;
+    std::unordered_map<uint64_t, Ref<ObjectsOctreeNodeInfo>> _nodesByTexel = std::unordered_map<uint64_t, Ref<ObjectsOctreeNodeInfo>>();
+    bool _toolUpdatePending = false;
 
     void initialize();
     void initializeSortedLODs();
     void initializeMeshesAndCollision();
     void initializeOctree();
+    void clearMeshesAndCollision();
+    void waitForObjectsThread();
     bool sortLODs(const Ref<ObjectOctreeLODDefinitionResource> &lodA, const Ref<ObjectOctreeLODDefinitionResource> &lodB);
     Ref<ObjectOctreeLODDefinitionResource> getLODDefinitionForDistance(float distance);
     void updateMeshes();
@@ -122,7 +127,8 @@ private:
     void assignMultiMesheInstances(const Ref<MultiMesh> &multiMesh, const PackedFloat32Array instances);
     MeshInstance3D* getMeshForSceneNode(Node *node);
     CollisionShape3D* getCollisionForSceneNode(Node *node);
-    void calculateObjectPresenceForPixel(Ref<ZoneResource> zone, Ref<Image> heightmapImage, Ref<Image> waterImage, int x, int y, Color pixelValue, bool add, bool checkExistingNode);
+    void calculateObjectPresenceForPixel(Ref<ZoneResource> zone, Ref<Image> heightmapImage, Ref<Image> waterImage, int x, int y, Color pixelValue);
+    uint64_t getTexelKey(Vector2i zonePosition, int x, int y) const;
     Vector3 getPositionWithNoise(Ref<Image> noiseImage, int x, int y);
     bool isImagePositionInRange(float x, float y);
     float getObjectHeight(Ref<Image> heightmapImage, Ref<Image> waterImage, float imageX, float imageY);
@@ -140,7 +146,7 @@ public:
 
     void updateMeshesFromTool() override;
     void updateObjectsHeight(TypedArray<Ref<ZoneResource>> zones) override;
-    void addRemoveObjectFromTool(bool add, int x, int y, Ref<ZoneResource> zone, Ref<Image> heightmapImage, Ref<Image> waterImage) override;
+    void refreshObjectAtPixel(int x, int y, Ref<ZoneResource> zone, Ref<Image> heightmapImage, Ref<Image> waterImage) override;
     Vector2 getHeightPositionForResolution(Vector2 position, int resolutionZoneSize);
     void hideObject(int64_t objectId);
     void showObject(int64_t objectId);
