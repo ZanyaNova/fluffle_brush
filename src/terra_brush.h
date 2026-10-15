@@ -19,6 +19,8 @@
 
 using namespace godot;
 
+class ObjectsOctreeMultiMesh;
+
 class TerraBrush : public Node3D {
     GDCLASS(TerraBrush, Node3D);
 
@@ -237,5 +239,6 @@ public:
     Vector3 getHeightForScreenPosition(Camera3D *camera, Vector2 screenPosition, bool allowNoZone = false) const;
     void hideObject(int objectLayerIndex, int64_t objectId) const;
     void showObject(int objectLayerIndex, int64_t objectId) const;
+    ObjectsOctreeMultiMesh *get_object_layer(int index) const;
 };
 #endif

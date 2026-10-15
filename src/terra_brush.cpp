@@ -33,8 +33,11 @@ void TerraBrush::_bind_methods() {
     ClassDB::bind_method(D_METHOD("getHeightForScreenPosition", "camera", "screenPosition"), &TerraBrush::getHeightForScreenPosition);
     ClassDB::bind_method(D_METHOD("hideObject", "objectLayerIndex", "objectId"), &TerraBrush::hideObject);
     ClassDB::bind_method(D_METHOD("showObject", "objectLayerIndex", "objectId"), &TerraBrush::showObject);
+    ClassDB::bind_method(D_METHOD("get_object_layer", "index"), &TerraBrush::get_object_layer);
 
     ADD_SIGNAL(MethodInfo(StringNames::TerrainLoaded()));
+    // The object layer nodes were recreated; layers fetched with get_object_layer() before this are freed
+    ADD_SIGNAL(MethodInfo("object_layers_rebuilt"));
 
     ADD_GROUP("TerrainSettings", "");
 
@@ -943,6 +946,7 @@ void TerraBrush::createSplatmaps(Ref<ZoneResource> zone) {
 
 void TerraBrush::createObjects() {
     if (_objects.size() == 0) {
+        emit_signal("object_layers_rebuilt");
         return;
     }
 
@@ -999,6 +1003,7 @@ void TerraBrush::createObjects() {
     }
 
     _terrainZones->updateObjectsTextures();
+    emit_signal("object_layers_rebuilt");
 }
 
 // Shows one channel of an object layer on the terrain (mode: 0 = off, 1 = density, 2 = size, 3 = set mix)
@@ -1369,6 +1374,16 @@ void TerraBrush::hideObject(int objectLayerIndex, int64_t objectId) const {
             ERR_FAIL_MSG("Only the octree objects can use the removeObject function. For the PackedScene objects, you can remove them using queue_free()");
         }
     }
+}
+
+// The octree layer created for objects[index]; its placements fill in on the frame after creation, see placements_changed
+ObjectsOctreeMultiMesh *TerraBrush::get_object_layer(int index) const {
+    ERR_FAIL_INDEX_V_MSG(index, _objects.size(), nullptr, "Object layer index out of range");
+    ERR_FAIL_NULL_V_MSG(_objectsContainerNode, nullptr, "The object layers are not created");
+
+    ObjectsOctreeMultiMesh *layer = Object::cast_to<ObjectsOctreeMultiMesh>(_objectsContainerNode->get_node_or_null(String::num_int64(index)));
+    ERR_FAIL_NULL_V_MSG(layer, nullptr, "Object layer " + String::num_int64(index) + " is hidden or does not use the octree strategy");
+    return layer;
 }
 
 void TerraBrush::showObject(int objectLayerIndex, int64_t objectId) const {

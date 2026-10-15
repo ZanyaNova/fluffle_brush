@@ -102,7 +102,7 @@ void initialize_terrabrush_module(ModuleInitializationLevel level) {
         GDREGISTER_INTERNAL_CLASS(KeyListenDialog);
         GDREGISTER_INTERNAL_CLASS(ObjectsBase);
         GDREGISTER_INTERNAL_CLASS(Objects);
-        GDREGISTER_INTERNAL_CLASS(ObjectsOctreeMultiMesh);
+        GDREGISTER_VIRTUAL_CLASS(ObjectsOctreeMultiMesh); // Exposed so scripts can type get_object_layer()
         GDREGISTER_INTERNAL_CLASS(PieMenu);
         GDREGISTER_INTERNAL_CLASS(Snow);
         GDREGISTER_INTERNAL_CLASS(Terrain);

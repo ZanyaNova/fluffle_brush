@@ -137,6 +137,7 @@ private:
     bool _toolUpdatePending = false;
     bool _lodsChanged = false; // A lod definition changed; re-sort the lods on the next physics frame
     bool _placementChanged = false; // A placement setting changed; place the objects again on the next physics frame
+    bool _placementsChangedQueued = false; // placements_changed is already deferred to the end of this frame
     std::vector<Ref<ObjectOctreeLODDefinitionResource>> _watchedLODs = std::vector<Ref<ObjectOctreeLODDefinitionResource>>();
 
     void initialize();
@@ -164,6 +165,8 @@ private:
     float getBlueNoiseThreshold(int64_t globalX, int64_t globalY) const;
     bool isImagePositionInRange(float x, float y);
     float getObjectHeight(Ref<Image> heightmapImage, Ref<Image> waterImage, float imageX, float imageY);
+    void queuePlacementsChanged();
+    void emitPlacementsChanged();
 
 protected:
     static void _bind_methods();
@@ -182,5 +185,6 @@ public:
     Vector2 getHeightPositionForResolution(Vector2 position, int resolutionZoneSize);
     void hideObject(int64_t objectId);
     void showObject(int64_t objectId);
+    Dictionary get_placements() const;
 };
 #endif

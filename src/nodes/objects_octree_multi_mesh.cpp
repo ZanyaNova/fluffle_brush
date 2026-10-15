@@ -21,6 +21,9 @@ void ObjectsOctreeMultiMesh::_bind_methods() {
     ClassDB::bind_method(D_METHOD("assignMultiMesheInstances", "multiMesh", "instances"), &ObjectsOctreeMultiMesh::assignMultiMesheInstances);
     ClassDB::bind_method(D_METHOD("onDefinitionChanged"), &ObjectsOctreeMultiMesh::onDefinitionChanged);
     ClassDB::bind_method(D_METHOD("onLODDefinitionChanged"), &ObjectsOctreeMultiMesh::onLODDefinitionChanged);
+    ClassDB::bind_method(D_METHOD("get_placements"), &ObjectsOctreeMultiMesh::get_placements);
+
+    ADD_SIGNAL(MethodInfo("placements_changed"));
 }
 
 void ObjectsOctreeMultiMesh::_notification(int what) {
@@ -376,6 +379,8 @@ void ObjectsOctreeMultiMesh::initializeOctree() {
             }
         }
     }
+
+    queuePlacementsChanged();
 }
 
 void ObjectsOctreeMultiMesh::updateMeshes() {
@@ -669,6 +674,56 @@ void ObjectsOctreeMultiMesh::refreshObjectAtPixel(int x, int y, Ref<ZoneResource
 
     Ref<Image> objectsImage = zone->get_objectsImage()[_objectsIndex];
     calculateObjectPresenceForPixel(zone, heightmapImage, waterImage, x, y, objectsImage->get_pixel(x, y));
+    queuePlacementsChanged();
+}
+
+// Every _nodesByTexel write runs on the main thread, so the signal is deferred once per frame from there
+void ObjectsOctreeMultiMesh::queuePlacementsChanged() {
+    if (_placementsChangedQueued) {
+        return;
+    }
+
+    _placementsChangedQueued = true;
+    callable_mp(this, &ObjectsOctreeMultiMesh::emitPlacementsChanged).call_deferred();
+}
+
+void ObjectsOctreeMultiMesh::emitPlacementsChanged() {
+    _placementsChangedQueued = false;
+    emit_signal("placements_changed");
+}
+
+// Every placement of the layer, in this node's local space, as equal-length arrays:
+// positions, variants (index into lodMeshes, then lodMeshesSet2 offset by lodMeshes.size(); objectScenes/objectScenesSet2 likewise),
+// rotations (Euler radians) and sizes (size factor).
+// Main thread only: the objects thread reads the octree but never writes _nodesByTexel or these node fields.
+Dictionary ObjectsOctreeMultiMesh::get_placements() const {
+    PackedVector3Array positions;
+    PackedInt32Array variants;
+    PackedVector3Array rotations;
+    PackedFloat32Array sizes;
+
+    int64_t count = (int64_t) _nodesByTexel.size();
+    positions.resize(count);
+    variants.resize(count);
+    rotations.resize(count);
+    sizes.resize(count);
+
+    int64_t i = 0;
+    for (const auto &entry : _nodesByTexel) {
+        const Ref<ObjectsOctreeNodeInfo> &node = entry.second;
+        positions.set(i, node->get_position());
+        variants.set(i, node->get_meshIndex());
+        rotations.set(i, node->get_meshRotation());
+        sizes.set(i, node->get_meshSizeFactor());
+        i++;
+    }
+
+    Dictionary result;
+    result["positions"] = positions;
+    result["variants"] = variants;
+    result["rotations"] = rotations;
+    result["sizes"] = sizes;
+    return result;
 }
 
 uint64_t ObjectsOctreeMultiMesh::getTexelKey(Vector2i zonePosition, int x, int y) const {
