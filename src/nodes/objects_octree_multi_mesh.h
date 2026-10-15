@@ -98,6 +98,7 @@ private:
         RotationZ = 6,
         BlueNoiseOffsetX = 7,
         BlueNoiseOffsetY = 8,
+        SetMix = 9,
     };
 
     // One MultiMeshInstance3D per mesh and lod level
@@ -126,6 +127,7 @@ private:
     std::vector<LODInfo> _sortedLODs = std::vector<LODInfo>();
     std::vector<CollisionShapeInfo> _collisionShapes = std::vector<CollisionShapeInfo>(); // Indexed by mesh index; a null shape means no collision
     std::vector<std::vector<LODMeshInstance>> _meshInstances = std::vector<std::vector<LODMeshInstance>>(); // Indexed by mesh index, then lod index
+    int _set2MeshStart = 0; // Meshes of the first set come first; the second set's start at this index
     std::unordered_set<Ref<ObjectsOctreeNodeInfo>> _actualNodesWithCollision = std::unordered_set<Ref<ObjectsOctreeNodeInfo>>();
     Ref<CancellationSource> _cancellationTokenSource = nullptr;
     Ref<Thread> _objectsThread = nullptr;
@@ -142,6 +144,9 @@ private:
     void waitForObjectsThread();
     int getLODIndexForDistance(float distance) const;
     MultiMeshInstance3D *createMultiMeshInstance(Ref<Mesh> mesh, Ref<Material> materialOverride);
+    void addMeshesFromLODMeshes(const TypedArray<Ref<ObjectOctreeLODMeshesDefinitionResource>> &lodMeshes);
+    void addMeshesFromScenes(const TypedArray<Ref<PackedScene>> &objectScenes);
+    int getMeshIndexForPixel(int64_t globalX, int64_t globalY, float setMix) const;
     void updateMeshes();
     void updateMeshesAsync();
     void assignMultiMesheInstances(const Ref<MultiMesh> &multiMesh, const PackedFloat32Array instances);

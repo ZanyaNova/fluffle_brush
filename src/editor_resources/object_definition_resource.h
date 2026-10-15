@@ -33,6 +33,9 @@ private:
     int _visualInstanceLayers = 0;
     int _placementSeed = 0;
     float _maxDensity = 0;
+    float _sizeSpread = 0;
+    TypedArray<Ref<PackedScene>> _objectScenesSet2 = TypedArray<Ref<PackedScene>>();
+    TypedArray<Ref<ObjectOctreeLODMeshesDefinitionResource>> _lodMeshesSet2 = TypedArray<Ref<ObjectOctreeLODMeshesDefinitionResource>>();
 
 protected:
     static void _bind_methods();
@@ -95,5 +98,14 @@ public:
 
     float get_maxDensity() const;
     void set_maxDensity(const float value);
+
+    float get_sizeSpread() const;
+    void set_sizeSpread(const float value);
+
+    TypedArray<Ref<PackedScene>> get_objectScenesSet2() const;
+    void set_objectScenesSet2(const TypedArray<Ref<PackedScene>> &value);
+
+    TypedArray<Ref<ObjectOctreeLODMeshesDefinitionResource>> get_lodMeshesSet2() const;
+    void set_lodMeshesSet2(const TypedArray<Ref<ObjectOctreeLODMeshesDefinitionResource>> &value);
 };
 #endif

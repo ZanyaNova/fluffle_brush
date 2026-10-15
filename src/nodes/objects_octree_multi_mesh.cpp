@@ -110,6 +110,18 @@ void ObjectsOctreeMultiMesh::initialize() {
         }
     }
 
+    for (int i = 0; i < _definition->get_lodMeshesSet2().size(); i++) {
+        if (Ref<ObjectOctreeLODMeshesDefinitionResource>(_definition->get_lodMeshesSet2()[i]).is_null()) {
+            return;
+        }
+    }
+
+    for (int i = 0; i < _definition->get_objectScenesSet2().size(); i++) {
+        if (Ref<PackedScene>(_definition->get_objectScenesSet2()[i]).is_null()) {
+            return;
+        }
+    }
+
     waitForObjectsThread();
     clearMeshesAndCollision();
 
@@ -143,6 +155,7 @@ void ObjectsOctreeMultiMesh::clearMeshesAndCollision() {
 
     _meshInstances.clear();
     _collisionShapes.clear();
+    _set2MeshStart = 0;
     // The collision shapes themselves live under the StaticBody, which initialize() frees
     _actualNodesWithCollision.clear();
 }
@@ -194,62 +207,89 @@ MultiMeshInstance3D *ObjectsOctreeMultiMesh::createMultiMeshInstance(Ref<Mesh> m
 
 void ObjectsOctreeMultiMesh::initializeMeshesAndCollision() {
     if (_definition->get_lodMeshes().size() > 0) {
-        _meshInstances.resize(_definition->get_lodMeshes().size());
-        _collisionShapes.resize(_definition->get_lodMeshes().size());
-
-        for (int i = 0; i < _definition->get_lodMeshes().size(); i++) {
-            Ref<ObjectOctreeLODMeshesDefinitionResource> lodMeshDefinition = _definition->get_lodMeshes()[i];
-            for (Ref<ObjectOctreeLODMeshDefinitionResource> lodMesh : lodMeshDefinition->get_meshes()) {
-                MultiMeshInstance3D *multiMeshInstance = createMultiMeshInstance(lodMesh->get_mesh(), lodMesh->get_materialOverride());
-                multiMeshInstance->set_cast_shadows_setting(lodMesh->get_castShadow());
-
-                LODMeshInstance lodMeshInstance = LODMeshInstance();
-                lodMeshInstance.scale = lodMesh->get_scale();
-                lodMeshInstance.multiMeshInstance = multiMeshInstance;
-                _meshInstances[i].push_back(lodMeshInstance);
-            }
-
-            if (!lodMeshDefinition->get_collisionShape().is_null()) {
-                _collisionShapes[i].shape = lodMeshDefinition->get_collisionShape();
-                _collisionShapes[i].offset = lodMeshDefinition->get_collisionOffset();
-            }
-        }
+        addMeshesFromLODMeshes(_definition->get_lodMeshes());
+        _set2MeshStart = (int) _meshInstances.size();
+        addMeshesFromLODMeshes(_definition->get_lodMeshesSet2());
     } else if (_definition->get_objectScenes().size() > 0) {
-        _meshInstances.resize(_definition->get_objectScenes().size());
-        _collisionShapes.resize(_definition->get_objectScenes().size());
-
-        // Without lod definitions there is a single level
-        int lodCount = _definition->get_lodList().size() == 0 ? 1 : _definition->get_lodList().size();
-
-        for (int i = 0; i < _definition->get_objectScenes().size(); i++) {
-            Ref<PackedScene> packedScene = _definition->get_objectScenes()[i];
-            Node3D *scene = Object::cast_to<Node3D>(packedScene->instantiate());
-
-            CollisionShape3D *collisionShape = getCollisionForSceneNode(scene);
-            if (collisionShape != nullptr) {
-                _collisionShapes[i].shape = collisionShape->get_shape();
-                _collisionShapes[i].offset = collisionShape->get_position();
-            }
-
-            // Every lod level shows the scene's own mesh
-            MeshInstance3D *meshInstance = getMeshForSceneNode(scene);
-            if (meshInstance != nullptr) {
-                for (int lodIndex = 0; lodIndex < lodCount; lodIndex++) {
-                    LODMeshInstance lodMeshInstance = LODMeshInstance();
-                    lodMeshInstance.scale = meshInstance->get_scale();
-                    lodMeshInstance.multiMeshInstance = createMultiMeshInstance(meshInstance->get_mesh(), meshInstance->get_material_override());
-                    _meshInstances[i].push_back(lodMeshInstance);
-                }
-            }
-
-            // Only the mesh and shape resources are kept
-            if (scene != nullptr) {
-                memdelete(scene);
-            }
-        }
+        addMeshesFromScenes(_definition->get_objectScenes());
+        _set2MeshStart = (int) _meshInstances.size();
+        addMeshesFromScenes(_definition->get_objectScenesSet2());
     } else {
         ERR_FAIL_MSG("You must define either the ObjectScenes or the LODMeshes");
     }
+}
+
+void ObjectsOctreeMultiMesh::addMeshesFromLODMeshes(const TypedArray<Ref<ObjectOctreeLODMeshesDefinitionResource>> &lodMeshes) {
+    for (int i = 0; i < lodMeshes.size(); i++) {
+        Ref<ObjectOctreeLODMeshesDefinitionResource> lodMeshDefinition = lodMeshes[i];
+
+        std::vector<LODMeshInstance> lodMeshInstances = std::vector<LODMeshInstance>();
+        for (Ref<ObjectOctreeLODMeshDefinitionResource> lodMesh : lodMeshDefinition->get_meshes()) {
+            MultiMeshInstance3D *multiMeshInstance = createMultiMeshInstance(lodMesh->get_mesh(), lodMesh->get_materialOverride());
+            multiMeshInstance->set_cast_shadows_setting(lodMesh->get_castShadow());
+
+            LODMeshInstance lodMeshInstance = LODMeshInstance();
+            lodMeshInstance.scale = lodMesh->get_scale();
+            lodMeshInstance.multiMeshInstance = multiMeshInstance;
+            lodMeshInstances.push_back(lodMeshInstance);
+        }
+        _meshInstances.push_back(lodMeshInstances);
+
+        CollisionShapeInfo collisionShapeInfo = CollisionShapeInfo();
+        if (!lodMeshDefinition->get_collisionShape().is_null()) {
+            collisionShapeInfo.shape = lodMeshDefinition->get_collisionShape();
+            collisionShapeInfo.offset = lodMeshDefinition->get_collisionOffset();
+        }
+        _collisionShapes.push_back(collisionShapeInfo);
+    }
+}
+
+void ObjectsOctreeMultiMesh::addMeshesFromScenes(const TypedArray<Ref<PackedScene>> &objectScenes) {
+    // Without lod definitions there is a single level
+    int lodCount = _definition->get_lodList().size() == 0 ? 1 : _definition->get_lodList().size();
+
+    for (int i = 0; i < objectScenes.size(); i++) {
+        Ref<PackedScene> packedScene = objectScenes[i];
+        Node3D *scene = Object::cast_to<Node3D>(packedScene->instantiate());
+
+        CollisionShapeInfo collisionShapeInfo = CollisionShapeInfo();
+        CollisionShape3D *collisionShape = getCollisionForSceneNode(scene);
+        if (collisionShape != nullptr) {
+            collisionShapeInfo.shape = collisionShape->get_shape();
+            collisionShapeInfo.offset = collisionShape->get_position();
+        }
+        _collisionShapes.push_back(collisionShapeInfo);
+
+        // Every lod level shows the scene's own mesh
+        std::vector<LODMeshInstance> lodMeshInstances = std::vector<LODMeshInstance>();
+        MeshInstance3D *meshInstance = getMeshForSceneNode(scene);
+        if (meshInstance != nullptr) {
+            for (int lodIndex = 0; lodIndex < lodCount; lodIndex++) {
+                LODMeshInstance lodMeshInstance = LODMeshInstance();
+                lodMeshInstance.scale = meshInstance->get_scale();
+                lodMeshInstance.multiMeshInstance = createMultiMeshInstance(meshInstance->get_mesh(), meshInstance->get_material_override());
+                lodMeshInstances.push_back(lodMeshInstance);
+            }
+        }
+        _meshInstances.push_back(lodMeshInstances);
+
+        // Only the mesh and shape resources are kept
+        if (scene != nullptr) {
+            memdelete(scene);
+        }
+    }
+}
+
+int ObjectsOctreeMultiMesh::getMeshIndexForPixel(int64_t globalX, int64_t globalY, float setMix) const {
+    int set1Count = _set2MeshStart;
+    int set2Count = (int) _meshInstances.size() - _set2MeshStart;
+
+    // The set mix is the share of objects taken from the second set; an empty set is never picked
+    bool useSet2 = set2Count > 0 && (set1Count == 0 || getRandomForPixel(globalX, globalY, RandomStream::SetMix) < setMix);
+    int setStart = useSet2 ? _set2MeshStart : 0;
+    int setCount = useSet2 ? set2Count : set1Count;
+
+    return setStart + MIN((int) (getRandomForPixel(globalX, globalY, RandomStream::Variant) * setCount), setCount - 1);
 }
 
 void ObjectsOctreeMultiMesh::initializeOctree() {
@@ -483,8 +523,8 @@ void ObjectsOctreeMultiMesh::calculateObjectPresenceForPixel(Ref<ZoneResource> z
             Color heightmapPixel = Utils::getPixelLinear(heightmapImage, heightImagePosition.x, heightImagePosition.y);
             // Check for hole
             if (heightmapPixel.g == 0.0) {
-                int meshCount = (int) _meshInstances.size();
-                int randomItemIndex = MIN((int) (getRandomForPixel(globalX, globalY, RandomStream::Variant) * meshCount), meshCount - 1);
+                // Painted channels: red is size, blue is the mix between the two sets
+                int randomItemIndex = getMeshIndexForPixel(globalX, globalY, pixelValue.b);
                 resultPosition -= Vector3(_zonesSize / 2, -getObjectHeight(heightmapImage, waterImage, heightImagePosition.x, heightImagePosition.y), _zonesSize / 2);
                 resultPosition += Vector3(zone->get_zonePosition().x * _zonesSize, 0, zone->get_zonePosition().y * _zonesSize);
 
@@ -510,7 +550,12 @@ void ObjectsOctreeMultiMesh::calculateObjectPresenceForPixel(Ref<ZoneResource> z
                 }
 
                 Vector3 resultRotation = Vector3(xRotation, yRotation, zRotation);
-                float resultSizeFactor = _definition->get_randomSize() ? Math::lerp(_definition->get_randomSizeFactorMin(), _definition->get_randomSizeFactorMax(), getRandomForPixel(globalX, globalY, RandomStream::Size)) : 1.0f;
+                float resultSizeFactor = 1.0f;
+                if (_definition->get_randomSize()) {
+                    // The spread pulls the painted size toward a random one, so the result stays inside the size range
+                    float sizeWeight = Math::lerp(pixelValue.r, getRandomForPixel(globalX, globalY, RandomStream::Size), _definition->get_sizeSpread());
+                    resultSizeFactor = Math::lerp(_definition->get_randomSizeFactorMin(), _definition->get_randomSizeFactorMax(), sizeWeight);
+                }
 
                 Ref<ObjectsOctreeNodeInfo> octreeNodeInfo = memnew(ObjectsOctreeNodeInfo);
                 octreeNodeInfo->set_id(nextId);

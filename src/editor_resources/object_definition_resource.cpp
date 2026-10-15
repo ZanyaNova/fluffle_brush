@@ -75,6 +75,20 @@ void ObjectDefinitionResource::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_maxDensity"), &ObjectDefinitionResource::get_maxDensity);
     ClassDB::bind_method(D_METHOD("set_maxDensity", "value"), &ObjectDefinitionResource::set_maxDensity);
     ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "maxDensity", PROPERTY_HINT_RANGE, "0,100,0.1"), "set_maxDensity", "get_maxDensity");
+
+    // How far each object's size strays from the painted size: 0 = exactly the painted size, 1 = fully random within the size range
+    ClassDB::bind_method(D_METHOD("get_sizeSpread"), &ObjectDefinitionResource::get_sizeSpread);
+    ClassDB::bind_method(D_METHOD("set_sizeSpread", "value"), &ObjectDefinitionResource::set_sizeSpread);
+    ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "sizeSpread", PROPERTY_HINT_RANGE, "0,1,0.01"), "set_sizeSpread", "get_sizeSpread");
+
+    // Second set of objects; the painted set mix picks between the two sets per object
+    ClassDB::bind_method(D_METHOD("get_objectScenesSet2"), &ObjectDefinitionResource::get_objectScenesSet2);
+    ClassDB::bind_method(D_METHOD("set_objectScenesSet2", "value"), &ObjectDefinitionResource::set_objectScenesSet2);
+    ADD_PROPERTY(PropertyInfo(Variant::ARRAY, "objectScenesSet2", PROPERTY_HINT_TYPE_STRING, "24/17:PackedScene"), "set_objectScenesSet2", "get_objectScenesSet2");
+
+    ClassDB::bind_method(D_METHOD("get_lodMeshesSet2"), &ObjectDefinitionResource::get_lodMeshesSet2);
+    ClassDB::bind_method(D_METHOD("set_lodMeshesSet2", "value"), &ObjectDefinitionResource::set_lodMeshesSet2);
+    ADD_PROPERTY(PropertyInfo(Variant::ARRAY, "lodMeshesSet2", PROPERTY_HINT_TYPE_STRING, "24/17:ObjectOctreeLODMeshesDefinitionResource"), "set_lodMeshesSet2", "get_lodMeshesSet2");
 }
 
 ObjectDefinitionResource::ObjectDefinitionResource() {
@@ -88,6 +102,7 @@ ObjectDefinitionResource::ObjectDefinitionResource() {
     _updateTimeFrequency = 0.1;
     _visualInstanceLayers = 1;
     _maxDensity = 4;
+    _sizeSpread = 0.3;
     _randomRotation = false;
     _randomRotationMin = Vector3(0, 0, 0); 
     _randomRotationMax = Vector3(0, 360.0, 0);
@@ -109,6 +124,8 @@ void ObjectDefinitionResource::_validate_property(PropertyInfo &property) const 
     static const TypedArray<StringName> OctreeMultiMeshesProperties = {
         "placementSeed",
         "maxDensity",
+        "objectScenesSet2",
+        "lodMeshesSet2",
         "lodList",
         "lodMeshes",
         "updateDistanceThreshold",
@@ -134,7 +151,7 @@ void ObjectDefinitionResource::_validate_property(PropertyInfo &property) const 
         property.usage = (_randomRotation ? PROPERTY_USAGE_DEFAULT : PROPERTY_USAGE_NO_EDITOR);
     } 
 
-    if (property.name == StringName("randomSizeFactorMin") || property.name == StringName("randomSizeFactorMax")) {
+    if (property.name == StringName("randomSizeFactorMin") || property.name == StringName("randomSizeFactorMax") || property.name == StringName("sizeSpread")) {
         property.usage = (_randomSize ? PROPERTY_USAGE_DEFAULT : PROPERTY_USAGE_NO_EDITOR);
     } 
 }
@@ -267,4 +284,25 @@ float ObjectDefinitionResource::get_maxDensity() const {
 }
 void ObjectDefinitionResource::set_maxDensity(const float value) {
     _maxDensity = value;
+}
+
+float ObjectDefinitionResource::get_sizeSpread() const {
+    return _sizeSpread;
+}
+void ObjectDefinitionResource::set_sizeSpread(const float value) {
+    _sizeSpread = value;
+}
+
+TypedArray<Ref<PackedScene>> ObjectDefinitionResource::get_objectScenesSet2() const {
+    return _objectScenesSet2;
+}
+void ObjectDefinitionResource::set_objectScenesSet2(const TypedArray<Ref<PackedScene>> &value) {
+    _objectScenesSet2 = value;
+}
+
+TypedArray<Ref<ObjectOctreeLODMeshesDefinitionResource>> ObjectDefinitionResource::get_lodMeshesSet2() const {
+    return _lodMeshesSet2;
+}
+void ObjectDefinitionResource::set_lodMeshesSet2(const TypedArray<Ref<ObjectOctreeLODMeshesDefinitionResource>> &value) {
+    _lodMeshesSet2 = value;
 }
