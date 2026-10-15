@@ -190,6 +190,7 @@ bool ObjectDefinitionResource::get_randomRotation() const {
 }
 void ObjectDefinitionResource::set_randomRotation(const bool value) {
     _randomRotation = value;
+    emit_changed();
     notify_property_list_changed();
 }
 
@@ -198,6 +199,7 @@ Vector3 ObjectDefinitionResource::get_randomRotationMin() const {
 }
 void ObjectDefinitionResource::set_randomRotationMin(const Vector3 value) {
     _randomRotationMin = value;
+    emit_changed();
 }
 
 Vector3 ObjectDefinitionResource::get_randomRotationMax() const {
@@ -205,6 +207,7 @@ Vector3 ObjectDefinitionResource::get_randomRotationMax() const {
 }
 void ObjectDefinitionResource::set_randomRotationMax(const Vector3 value) {
     _randomRotationMax = value;
+    emit_changed();
 }
 
 bool ObjectDefinitionResource::get_randomSize() const {
@@ -212,6 +215,7 @@ bool ObjectDefinitionResource::get_randomSize() const {
 }
 void ObjectDefinitionResource::set_randomSize(const bool value) {
     _randomSize = value;
+    emit_changed();
     notify_property_list_changed();
 }
 
@@ -220,6 +224,7 @@ float ObjectDefinitionResource::get_randomSizeFactorMin() const {
 }
 void ObjectDefinitionResource::set_randomSizeFactorMin(const float value) {
     _randomSizeFactorMin = value;
+    emit_changed();
 }
 
 float ObjectDefinitionResource::get_randomSizeFactorMax() const {
@@ -227,6 +232,7 @@ float ObjectDefinitionResource::get_randomSizeFactorMax() const {
 }
 void ObjectDefinitionResource::set_randomSizeFactorMax(const float value) {
     _randomSizeFactorMax = value;
+    emit_changed();
 }
 
 TypedArray<Ref<PackedScene>> ObjectDefinitionResource::get_objectScenes() const {
@@ -277,6 +283,7 @@ int ObjectDefinitionResource::get_placementSeed() const {
 }
 void ObjectDefinitionResource::set_placementSeed(const int value) {
     _placementSeed = value;
+    emit_changed();
 }
 
 float ObjectDefinitionResource::get_maxDensity() const {
@@ -284,6 +291,7 @@ float ObjectDefinitionResource::get_maxDensity() const {
 }
 void ObjectDefinitionResource::set_maxDensity(const float value) {
     _maxDensity = value;
+    emit_changed();
 }
 
 float ObjectDefinitionResource::get_sizeSpread() const {
@@ -291,6 +299,7 @@ float ObjectDefinitionResource::get_sizeSpread() const {
 }
 void ObjectDefinitionResource::set_sizeSpread(const float value) {
     _sizeSpread = value;
+    emit_changed();
 }
 
 TypedArray<Ref<PackedScene>> ObjectDefinitionResource::get_objectScenesSet2() const {

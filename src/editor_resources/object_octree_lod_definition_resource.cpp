@@ -29,6 +29,7 @@ float ObjectOctreeLODDefinitionResource::get_maxDistance() const {
 }
 void ObjectOctreeLODDefinitionResource::set_maxDistance(const float value) {
     _maxDistance = value;
+    emit_changed();
 }
 
 bool ObjectOctreeLODDefinitionResource::get_addCollision() const {
@@ -36,6 +37,7 @@ bool ObjectOctreeLODDefinitionResource::get_addCollision() const {
 }
 void ObjectOctreeLODDefinitionResource::set_addCollision(const bool value) {
     _addCollision = value;
+    emit_changed();
 }
 
 float ObjectOctreeLODDefinitionResource::get_keepFraction() const {
@@ -43,5 +45,6 @@ float ObjectOctreeLODDefinitionResource::get_keepFraction() const {
 }
 void ObjectOctreeLODDefinitionResource::set_keepFraction(const float value) {
     _keepFraction = value;
+    emit_changed();
 }
 

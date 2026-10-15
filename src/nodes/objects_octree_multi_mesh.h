@@ -135,6 +135,9 @@ private:
     int64_t _lastId = 0;
     std::unordered_map<uint64_t, Ref<ObjectsOctreeNodeInfo>> _nodesByTexel = std::unordered_map<uint64_t, Ref<ObjectsOctreeNodeInfo>>();
     bool _toolUpdatePending = false;
+    bool _lodsChanged = false; // A lod definition changed; re-sort the lods on the next physics frame
+    bool _placementChanged = false; // A placement setting changed; place the objects again on the next physics frame
+    std::vector<Ref<ObjectOctreeLODDefinitionResource>> _watchedLODs = std::vector<Ref<ObjectOctreeLODDefinitionResource>>();
 
     void initialize();
     void initializeSortedLODs();
@@ -142,6 +145,9 @@ private:
     void initializeOctree();
     void clearMeshesAndCollision();
     void waitForObjectsThread();
+    void watchDefinitionChanges();
+    void onDefinitionChanged();
+    void onLODDefinitionChanged();
     int getLODIndexForDistance(float distance) const;
     MultiMeshInstance3D *createMultiMeshInstance(Ref<Mesh> mesh, Ref<Material> materialOverride);
     void addMeshesFromLODMeshes(const TypedArray<Ref<ObjectOctreeLODMeshesDefinitionResource>> &lodMeshes);

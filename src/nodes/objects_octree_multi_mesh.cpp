@@ -19,6 +19,8 @@ void ObjectsOctreeMultiMesh::_bind_methods() {
     ClassDB::bind_method(D_METHOD("initialize"), &ObjectsOctreeMultiMesh::initialize);
     ClassDB::bind_method(D_METHOD("updateMeshesAsync"), &ObjectsOctreeMultiMesh::updateMeshesAsync);
     ClassDB::bind_method(D_METHOD("assignMultiMesheInstances", "multiMesh", "instances"), &ObjectsOctreeMultiMesh::assignMultiMesheInstances);
+    ClassDB::bind_method(D_METHOD("onDefinitionChanged"), &ObjectsOctreeMultiMesh::onDefinitionChanged);
+    ClassDB::bind_method(D_METHOD("onLODDefinitionChanged"), &ObjectsOctreeMultiMesh::onLODDefinitionChanged);
 }
 
 void ObjectsOctreeMultiMesh::_notification(int what) {
@@ -62,6 +64,24 @@ void ObjectsOctreeMultiMesh::_physics_process(double delta) {
     if (_toolUpdatePending) {
         _toolUpdatePending = false;
         waitForObjectsThread();
+        updateMeshesAsync();
+    }
+
+    // Settings edited in the inspector apply live; distances only re-sort, placement settings place everything again
+    if (_lodsChanged || _placementChanged) {
+        waitForObjectsThread();
+
+        if (_lodsChanged) {
+            _lodsChanged = false;
+            initializeSortedLODs();
+            _maxDistance = _sortedLODs.back().maxDistance;
+        }
+
+        if (_placementChanged) {
+            _placementChanged = false;
+            initializeOctree();
+        }
+
         updateMeshesAsync();
     }
 
@@ -124,6 +144,7 @@ void ObjectsOctreeMultiMesh::initialize() {
 
     waitForObjectsThread();
     clearMeshesAndCollision();
+    watchDefinitionChanges();
 
     initializeSortedLODs();
     initializeMeshesAndCollision();
@@ -158,6 +179,35 @@ void ObjectsOctreeMultiMesh::clearMeshesAndCollision() {
     _set2MeshStart = 0;
     // The collision shapes themselves live under the StaticBody, which initialize() frees
     _actualNodesWithCollision.clear();
+}
+
+void ObjectsOctreeMultiMesh::watchDefinitionChanges() {
+    Callable onDefinitionChangedCallable = Callable(this, "onDefinitionChanged");
+    if (!_definition->is_connected("changed", onDefinitionChangedCallable)) {
+        _definition->connect("changed", onDefinitionChangedCallable);
+    }
+
+    Callable onLODChangedCallable = Callable(this, "onLODDefinitionChanged");
+    for (Ref<ObjectOctreeLODDefinitionResource> watchedLOD : _watchedLODs) {
+        if (watchedLOD.is_valid() && watchedLOD->is_connected("changed", onLODChangedCallable)) {
+            watchedLOD->disconnect("changed", onLODChangedCallable);
+        }
+    }
+
+    _watchedLODs.clear();
+    for (int i = 0; i < _definition->get_lodList().size(); i++) {
+        Ref<ObjectOctreeLODDefinitionResource> lodDefinition = _definition->get_lodList()[i];
+        lodDefinition->connect("changed", onLODChangedCallable);
+        _watchedLODs.push_back(lodDefinition);
+    }
+}
+
+void ObjectsOctreeMultiMesh::onDefinitionChanged() {
+    _placementChanged = true;
+}
+
+void ObjectsOctreeMultiMesh::onLODDefinitionChanged() {
+    _lodsChanged = true;
 }
 
 void ObjectsOctreeMultiMesh::waitForObjectsThread() {
