@@ -79,6 +79,17 @@ class ObjectsOctreeMultiMesh : public ObjectsBase {
 private:
     const int DecimateFactor = 5;
 
+    // Each random property of an object draws from its own stream, so they don't correlate
+    enum class RandomStream : uint32_t {
+        JitterX = 0,
+        JitterZ = 1,
+        Variant = 2,
+        Size = 3,
+        RotationX = 4,
+        RotationY = 5,
+        RotationZ = 6,
+    };
+
     // Sadly, we gotta use dictionary key here instead of complexe objects (that makes it really more simple instead of creating a complexe type to hold two properties internally)
     // The original Definition of this object was :
     // internal class MultiMeshInstanceInfo {
@@ -98,7 +109,6 @@ private:
     static constexpr const char* CollisionShapeInfoInfo_ShapeKey = "Shape";
 
     StaticBody3D *_staticBodyContainer = nullptr;
-    Ref<Image> _noiseImageCache = nullptr;
     Vector3 _lastUpdatedPosition = Vector3();
     float _updateTime = 0;
     Ref<PointOctree> _octree = nullptr;
@@ -129,7 +139,7 @@ private:
     CollisionShape3D* getCollisionForSceneNode(Node *node);
     void calculateObjectPresenceForPixel(Ref<ZoneResource> zone, Ref<Image> heightmapImage, Ref<Image> waterImage, int x, int y, Color pixelValue);
     uint64_t getTexelKey(Vector2i zonePosition, int x, int y) const;
-    Vector3 getPositionWithNoise(Ref<Image> noiseImage, int x, int y);
+    float getRandomForPixel(int64_t globalX, int64_t globalY, RandomStream stream) const;
     bool isImagePositionInRange(float x, float y);
     float getObjectHeight(Ref<Image> heightmapImage, Ref<Image> waterImage, float imageX, float imageY);
 

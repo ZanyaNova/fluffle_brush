@@ -31,6 +31,22 @@ int Utils::getNextIntWithSeed(int seed, int minValue, int maxValue) {
     return randomGenerator->randi_range(minValue, maxValue);
 }
 
+static uint64_t splitMix64(uint64_t value) {
+    value += 0x9E3779B97F4A7C15ULL;
+    value = (value ^ (value >> 30)) * 0xBF58476D1CE4E5B9ULL;
+    value = (value ^ (value >> 27)) * 0x94D049BB133111EBULL;
+    return value ^ (value >> 31);
+}
+
+// Stateless random value in [0, 1) for a position, so every (x, y, seed, stream) combination is independent
+float Utils::getHashFloat(int64_t x, int64_t y, uint32_t seed, uint32_t stream) {
+    uint64_t hash = splitMix64(static_cast<uint64_t>(x));
+    hash = splitMix64(hash ^ static_cast<uint64_t>(y));
+    hash = splitMix64(hash ^ ((static_cast<uint64_t>(seed) << 32) | stream));
+
+    return static_cast<float>(hash >> 40) / 16777216.0f;
+}
+
 String Utils::pathCombineForwardSlash(String directory, String path) {
     if (!directory.ends_with("/")) {
         directory += "/";

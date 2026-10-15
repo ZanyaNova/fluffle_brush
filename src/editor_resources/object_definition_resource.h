@@ -31,6 +31,7 @@ private:
     float _updateDistanceThreshold = 0;
     float _updateTimeFrequency = 0;
     int _visualInstanceLayers = 0;
+    int _placementSeed = 0;
 
 protected:
     static void _bind_methods();
@@ -87,5 +88,8 @@ public:
 
     int get_visualInstanceLayers() const;
     void set_visualInstanceLayers(const int value);
+
+    int get_placementSeed() const;
+    void set_placementSeed(const int value);
 };
 #endif

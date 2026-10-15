@@ -14,6 +14,7 @@ class Utils {
 
         static float getNextFloatWithSeed(int seed, float minValue, float maxValue);
         static int getNextIntWithSeed(int seed, int minValue, int maxValue);
+        static float getHashFloat(int64_t x, int64_t y, uint32_t seed, uint32_t stream);
         static String pathCombineForwardSlash(String directory, String path);
         static Ref<Texture2DArray> texturesToTextureArray(TypedArray<Ref<Texture2D>> textures);
         static Ref<ShaderMaterial> createCustomShaderCopy(Ref<ShaderMaterial> customShader, const TypedArray<StringName> transparentSampler2DArrayParams = TypedArray<StringName>());

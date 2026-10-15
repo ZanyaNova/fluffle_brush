@@ -66,6 +66,10 @@ void ObjectDefinitionResource::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_visualInstanceLayers"), &ObjectDefinitionResource::get_visualInstanceLayers);
     ClassDB::bind_method(D_METHOD("set_visualInstanceLayers", "value"), &ObjectDefinitionResource::set_visualInstanceLayers);
     ADD_PROPERTY(PropertyInfo(Variant::INT, "visualInstanceLayers", PROPERTY_HINT_LAYERS_3D_RENDER), "set_visualInstanceLayers", "get_visualInstanceLayers");
+
+    ClassDB::bind_method(D_METHOD("get_placementSeed"), &ObjectDefinitionResource::get_placementSeed);
+    ClassDB::bind_method(D_METHOD("set_placementSeed", "value"), &ObjectDefinitionResource::set_placementSeed);
+    ADD_PROPERTY(PropertyInfo(Variant::INT, "placementSeed"), "set_placementSeed", "get_placementSeed");
 }
 
 ObjectDefinitionResource::ObjectDefinitionResource() {
@@ -91,9 +95,12 @@ ObjectDefinitionResource::~ObjectDefinitionResource() {}
 
 void ObjectDefinitionResource::_validate_property(PropertyInfo &property) const {
     static const TypedArray<StringName> PackedScenesProperties = {
+        "randomRange",
+        "noiseTexture",
     };
 
     static const TypedArray<StringName> OctreeMultiMeshesProperties = {
+        "placementSeed",
         "lodList",
         "lodMeshes",
         "updateDistanceThreshold",
@@ -237,4 +244,12 @@ int ObjectDefinitionResource::get_visualInstanceLayers() const {
 }
 void ObjectDefinitionResource::set_visualInstanceLayers(const int value) {
     _visualInstanceLayers = value;
+}
+
+
+int ObjectDefinitionResource::get_placementSeed() const {
+    return _placementSeed;
+}
+void ObjectDefinitionResource::set_placementSeed(const int value) {
+    _placementSeed = value;
 }

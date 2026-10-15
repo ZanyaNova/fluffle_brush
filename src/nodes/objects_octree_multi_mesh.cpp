@@ -113,13 +113,6 @@ void ObjectsOctreeMultiMesh::initialize() {
     waitForObjectsThread();
     clearMeshesAndCollision();
 
-    if (_definition->get_noiseTexture().is_null()) {
-        Ref<Texture2D> defaultNoise = ResourceLoader::get_singleton()->load("res://addons/terrabrush/Resources/DefaultNoise.tres");
-        _noiseImageCache = defaultNoise->get_image();
-    } else {
-        _noiseImageCache = _definition->get_noiseTexture()->get_image();
-    }
-
     initializeSortedLODs();
     initializeMeshesAndCollision();
     initializeOctree();
@@ -576,14 +569,24 @@ void ObjectsOctreeMultiMesh::calculateObjectPresenceForPixel(Ref<ZoneResource> z
             return;
         }
 
-        Vector3 resultPosition = getPositionWithNoise(_noiseImageCache, x, y);
+        // Random values are keyed on the global texel, so zones don't repeat each other's pattern
+        int64_t globalX = (int64_t) zone->get_zonePosition().x * _zonesSize + x;
+        int64_t globalY = (int64_t) zone->get_zonePosition().y * _zonesSize + y;
+
+        // The jitter stays inside the texel, so painted edges stay where they were painted
+        Vector3 resultPosition = Vector3(
+            x + getRandomForPixel(globalX, globalY, RandomStream::JitterX),
+            0,
+            y + getRandomForPixel(globalX, globalY, RandomStream::JitterZ)
+        );
         if (isImagePositionInRange(resultPosition.x, resultPosition.z)) {
             int resolutionZoneSize = ZoneUtils::getImageSizeForResolution(_zonesSize, _resolution);
             Vector2 heightImagePosition = getHeightPositionForResolution(Vector2(resultPosition.x, resultPosition.z), resolutionZoneSize);
             Color heightmapPixel = Utils::getPixelLinear(heightmapImage, heightImagePosition.x, heightImagePosition.y);
             // Check for hole
             if (heightmapPixel.g == 0.0) {
-                int randomItemIndex = Utils::getNextIntWithSeed((x * 1000) + y, 0, _multiMeshIntances.size() - 1);
+                int meshCount = _multiMeshIntances.size();
+                int randomItemIndex = MIN((int) (getRandomForPixel(globalX, globalY, RandomStream::Variant) * meshCount), meshCount - 1);
                 resultPosition -= Vector3(_zonesSize / 2, -getObjectHeight(heightmapImage, waterImage, heightImagePosition.x, heightImagePosition.y), _zonesSize / 2);
                 resultPosition += Vector3(zone->get_zonePosition().x * _zonesSize, 0, zone->get_zonePosition().y * _zonesSize);
 
@@ -596,20 +599,20 @@ void ObjectsOctreeMultiMesh::calculateObjectPresenceForPixel(Ref<ZoneResource> z
 
                 if (_definition->get_randomRotation()) {
                     if (_definition->get_randomRotationMin().x != 0 || _definition->get_randomRotationMax().x != 0) {
-                        xRotation = Math::deg_to_rad(Utils::getNextFloatWithSeed((x * 1000) + y, _definition->get_randomRotationMin().x, _definition->get_randomRotationMax().x));
+                        xRotation = Math::deg_to_rad(Math::lerp(_definition->get_randomRotationMin().x, _definition->get_randomRotationMax().x, getRandomForPixel(globalX, globalY, RandomStream::RotationX)));
                     }
 
                     if (_definition->get_randomRotationMin().y != 0 || _definition->get_randomRotationMax().y != 0) {
-                        yRotation = Math::deg_to_rad(Utils::getNextFloatWithSeed((x * 1000) + y, _definition->get_randomRotationMin().y, _definition->get_randomRotationMax().y));
+                        yRotation = Math::deg_to_rad(Math::lerp(_definition->get_randomRotationMin().y, _definition->get_randomRotationMax().y, getRandomForPixel(globalX, globalY, RandomStream::RotationY)));
                     }
 
                     if (_definition->get_randomRotationMin().z != 0 || _definition->get_randomRotationMax().z != 0) {
-                        zRotation = Math::deg_to_rad(Utils::getNextFloatWithSeed((x * 1000) + y, _definition->get_randomRotationMin().z, _definition->get_randomRotationMax().z));
+                        zRotation = Math::deg_to_rad(Math::lerp(_definition->get_randomRotationMin().z, _definition->get_randomRotationMax().z, getRandomForPixel(globalX, globalY, RandomStream::RotationZ)));
                     }
                 }
 
                 Vector3 resultRotation = Vector3(xRotation, yRotation, zRotation);
-                float resultSizeFactor = _definition->get_randomSize() ? Utils::getNextFloatWithSeed((x * 1000) + y, _definition->get_randomSizeFactorMin(), _definition->get_randomSizeFactorMax()) : 1.0f;
+                float resultSizeFactor = _definition->get_randomSize() ? Math::lerp(_definition->get_randomSizeFactorMin(), _definition->get_randomSizeFactorMax(), getRandomForPixel(globalX, globalY, RandomStream::Size)) : 1.0f;
 
                 Ref<ObjectsOctreeNodeInfo> octreeNodeInfo = memnew(ObjectsOctreeNodeInfo);
                 octreeNodeInfo->set_id(nextId);
@@ -626,19 +629,10 @@ void ObjectsOctreeMultiMesh::calculateObjectPresenceForPixel(Ref<ZoneResource> z
     }
 }
 
-Vector3 ObjectsOctreeMultiMesh::getPositionWithNoise(Ref<Image> noiseImage, int x, int y) {
-    int remapXPixel = (int) Math::round(Math::remap((float) x, 0, _zonesSize - 1, 0, noiseImage->get_width() - 1));
-    int remapYPixel = (int) Math::round(Math::remap((float) y, 0, _zonesSize - 1, 0, noiseImage->get_height() - 1));
-
-    Vector3 resultPosition = Vector3(x, 0, y);
-    if (!noiseImage.is_null()) {
-        float noisePixel = noiseImage->get_pixel(remapXPixel, remapYPixel).r;
-        float randomValueX = Utils::getNextFloatWithSeed((int) (noisePixel * 100), -_definition->get_randomRange(), _definition->get_randomRange());
-        float randomValueZ = Utils::getNextFloatWithSeed(1 + (int) (noisePixel * 100), -_definition->get_randomRange(), _definition->get_randomRange());
-        resultPosition += Vector3(randomValueX, 0, randomValueZ);
-    }
-
-    return resultPosition;
+float ObjectsOctreeMultiMesh::getRandomForPixel(int64_t globalX, int64_t globalY, RandomStream stream) const {
+    // Layers without an explicit seed fall back to their index, so stacked layers don't share positions
+    int placementSeed = _definition->get_placementSeed() != 0 ? _definition->get_placementSeed() : _objectsIndex + 1;
+    return Utils::getHashFloat(globalX, globalY, (uint32_t) placementSeed, (uint32_t) stream);
 }
 
 bool ObjectsOctreeMultiMesh::isImagePositionInRange(float x, float y) {
